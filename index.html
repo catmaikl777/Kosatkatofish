@@ -288,11 +288,8 @@ let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
 
 // Ограничение числа пикселей холста для стабильной производительности
 const MAX_CANVAS_PIXELS = 5500000;
-// Кирпичи стен
-const BRICK_W = 2.3, BRICK_H = 1.75, BRICK_GAP = 0.14;
 
-// Заранее нарисованные спрайты и тайлы стен
-let leftTile = null, rightTile = null, leftWallX0 = 0, rightWallX0 = 0;
+// Заранее нарисованные спрайты
 let hudGrad = null;
 let fishSpr = null, heartSpr = null, sawSpr = null, glowSpr = null;
 
@@ -311,7 +308,6 @@ function resize() {
   viewW = W / S;
   viewH = H / S;
   computeMaxSwipe();
-  buildWallTiles();
   hudGrad = ctx.createLinearGradient(0, 0, 0, 92);
   hudGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
   hudGrad.addColorStop(1, 'rgba(0,0,0,0)');
@@ -442,6 +438,21 @@ function sfxDeny() { tone8('square', 140, 100, 0.13, 0.06, 0); }
 // щит поглотил удар пилы
 function sfxShield() { seq8('triangle', [988, 1319, 988], 0.055, 0.08); }
 
+// пружинная платформа: весёлый «боинг»
+function sfxBounce() {
+  seq8('square', [392, 523, 659, 784], 0.045, 0.06);
+  tone8('triangle', 180, 560, 0.16, 0.08, 0);
+}
+
+// хрупкая платформа треснула
+function sfxCrumble() {
+  tone8('square', 220, 90, 0.14, 0.06, 0);
+  tone8('triangle', 140, 70, 0.1, 0.05, 0.02);
+}
+
+// лазер включается
+function sfxLaser() { tone8('square', 520, 320, 0.09, 0.035, 0); }
+
 function applyMuteUI() {
   muteBtn.textContent = profile.muted ? 'Звук: выкл' : 'Звук: вкл';
   muteBtn.classList.toggle('off', profile.muted);
@@ -475,6 +486,7 @@ let cullT = 0;
 
 let platforms = [];
 let saws = [];
+let lasers = [];
 let fishes = [];
 let hearts = [];
 let particles = [];
@@ -484,6 +496,7 @@ const cat = {
   wobble: 0, wobbleV: 0, wobbleAngle: Math.PI / 2,
   lookX: 0, lookY: 0, lookTargetX: 0, lookTargetY: 0,
   earFold: 0, blinkT: 0, nextBlink: 2.5, onGround: true,
+  bounceBoost: 0,
   tail: []
 };
 
@@ -497,12 +510,14 @@ function resetCat() {
   cat.lookX = 0; cat.lookY = 0; cat.lookTargetX = 0; cat.lookTargetY = 0;
   cat.earFold = 0; cat.blinkT = 0; cat.nextBlink = 2 + Math.random() * 2;
   cat.onGround = true;
+  cat.bounceBoost = 0;
   initTail();
 }
 
 function resetWorld() {
-  platforms = [{ x: -4.6, y: 0, w: 9.2, h: 0.8, side: 0, floor: true }];
+  platforms = [{ x: -4.6, y: 0, w: 9.2, h: 0.8, side: 0, floor: true, kind: 'normal' }];
   saws = [];
+  lasers = [];
   fishes = [];
   hearts = [];
   particles = [];
@@ -574,6 +589,21 @@ function makeSaw(y, dy, diff) {
   }
 }
 
+function makeLaser(y, dy, diff) {
+  const w = 3.2 + Math.random() * 2.4 + 0.6 * diff;
+  const half = w / 2;
+  const maxC = Math.max(0, SHAFT_HALF - half - 0.3);
+  const x = (Math.random() * 2 - 1) * maxC;
+  const onT = Math.max(0.75, 1.05 - 0.2 * diff); // время, когда луч включён
+  const offT = 1.25 + Math.random() * 0.55;      // время отдыха
+  return {
+    x: x, y: y + dy * 0.64, w: w,
+    onT: onT, offT: offT, phase: Math.random() * (onT + offT),
+    active: false, warn: false, wasActive: false,
+    alerted: false, nearTop: false
+  };
+}
+
 function genRow(y) {
   const diff = difficultyAt(y);
   const dy = rowSpacing(diff);
@@ -596,27 +626,63 @@ function genRow(y) {
     const cx = (Math.random() * 2 - 1) * Math.max(0, range);
     p = { x: cx - cw / 2, y: y, w: cw, h: 0.8, side: 0 };
   }
+
+  // --- разнообразие платформ: обычная, пружинная, движущаяся, хрупкая ---
+  p.kind = 'normal';
+  if (y > 12) {
+    const kr = Math.random();
+    if (kr < 0.11 + 0.03 * diff) {
+      p.kind = 'bounce'; // пружинная — подбрасывает высоко вверх
+    } else if (kr < 0.24 + 0.07 * diff) {
+      if (p.side === 0) {
+        // движущаяся по горизонтали платформа (только центральная)
+        p.kind = 'move';
+        p.w = Math.min(Math.max(p.w, 2.6), 3.6);
+        let amp = 1.0 + Math.random() * 0.9 + 0.3 * diff;
+        const maxAmp = Math.max(0.4, SHAFT_HALF - p.w / 2 - 0.3);
+        amp = Math.min(amp, maxAmp);
+        const range = Math.max(0, SHAFT_HALF - p.w / 2 - amp - 0.15);
+        p.baseX = Math.max(-range, Math.min(range, p.x + p.w / 2));
+        p.amp = amp;
+        p.freq = 0.9 + Math.random() * 0.7 + 0.4 * diff;
+        p.phase = Math.random() * TAU;
+        p.dx = 0;
+        p.x = p.baseX + Math.sin(p.phase) * p.amp - p.w / 2;
+      }
+    } else if (kr < 0.37 + 0.11 * diff) {
+      p.kind = 'crumble'; // хрупкая — ломается после касания
+      p.h = 0.62;
+    }
+  }
   platforms.push(p);
 
-  // --- пила (в промежутке до следующей платформы) ---
+  // --- опасности в промежутке до следующей платформы: пила или лазер ---
   const isWarmup = y < 16;
-  let saw = null;
-  const sawProb = isWarmup ? 0 : (0.26 + 0.55 * diff);
-  if (sawProb > 0 && y > 10 && Math.random() < sawProb) {
-    saw = makeSaw(y, dy, diff);
-    saws.push(saw);
+  let saw = null, laser = null;
+  const sawProb = isWarmup ? 0 : (0.24 + 0.48 * diff);
+  const laserProb = (isWarmup || p.kind === 'bounce') ? 0 : (0.10 + 0.17 * diff);
+  if (!isWarmup && y > 10) {
+    const hr = Math.random();
+    if (hr < sawProb) {
+      saw = makeSaw(y, dy, diff);
+      saws.push(saw);
+    } else if (hr < sawProb + laserProb) {
+      laser = makeLaser(y, dy, diff);
+      lasers.push(laser);
+    }
   }
 
   // --- цепочка рыбок (реже и короче: чтобы экономика не разгонялась) ---
   if (Math.random() < 0.42) {
     const count = dy > 5.9 ? 3 : 2;
     let fx = (Math.random() * 2 - 1) * 3.5;
-    for (let tries = 0; tries < 6; tries++) {
+    for (let tries = 0; tries < 8; tries++) {
       let bad = false;
       if (saw) {
         if (saw.type === 'c') { if (Math.abs(fx - saw.ax) < 1.5) bad = true; }
         else if (Math.abs(fx - saw.x) < 1.5) bad = true;
       }
+      if (laser && Math.abs(fx - laser.x) < laser.w / 2 + 1.1) bad = true;
       if (!bad) break;
       fx = (Math.random() * 2 - 1) * 3.5;
     }
@@ -730,6 +796,7 @@ function bounceFx(impact, nx, ny) {
 }
 
 function collidePlatform(p) {
+  if (p.dead) return;
   const rx0 = p.x, rx1 = p.x + p.w;
   const ry0 = p.y - p.h, ry1 = p.y;
   if (cat.x < rx0 - 1 || cat.x > rx1 + 1 || cat.y < ry0 - 1 || cat.y > ry1 + 1) return;
@@ -761,6 +828,27 @@ function collidePlatform(p) {
   const tx = -ny, ty = nx;
   const vt = cat.vx * tx + cat.vy * ty;
   const topHit = ny > 0.72;
+
+  // Пружинная платформа: мощный отскок вверх
+  if (topHit && p.kind === 'bounce') {
+    cat.onGround = false;
+    cat.vx = tx * vt * 0.85;
+    cat.vy = 25;
+    cat.bounceBoost = 0.35;
+    cat.wobble = 0.32; cat.wobbleV = 0; cat.wobbleAngle = Math.PI / 2;
+    if (state === 'playing') {
+      sfxBounce();
+      spawnBurst(cat.x, p.y, 10, 'b', 0, 2);
+      spawnBurst(cat.x, p.y, 5, 'w', 0, 2);
+    }
+    return;
+  }
+  // Хрупкая платформа: ломается после касания
+  if (topHit && p.kind === 'crumble' && !p.breaking) {
+    p.breaking = true;
+    p.breakT = 0.18;
+  }
+
   const e = topHit ? REST : 0.32;
   let vnNew = impact * e;
   const vtNew = vt * (topHit ? (impact > 2.5 ? FRICTION : 0.84) : 0.93);
@@ -782,12 +870,14 @@ function collidePlatform(p) {
 function simulateCat(dt) {
   // Гравитация
   cat.vy -= GRAVITY * dt;
+  if (cat.bounceBoost > 0) cat.bounceBoost = Math.max(0, cat.bounceBoost - dt);
   // Лёгкое сопротивление воздуха
   cat.vx *= (1 - 0.1 * dt);
-  // Ограничение максимальной скорости
+  // Ограничение максимальной скорости (сразу после пружины — чуть выше)
   const sp = Math.hypot(cat.vx, cat.vy);
-  if (sp > MAX_SPEED) {
-    const k = MAX_SPEED / sp;
+  const maxSp = cat.bounceBoost > 0 ? 27 : MAX_SPEED;
+  if (sp > maxSp) {
+    const k = maxSp / sp;
     cat.vx *= k; cat.vy *= k;
   }
 
@@ -907,6 +997,23 @@ function loseLifeFromSaw() {
   if (lives <= 0) gameOver();
 }
 
+function hitHazard(nx) {
+  // Отбрасывание кота вниз с импульсом
+  cat.vx = nx * SAW_KNOCK_X;
+  cat.vy = SAW_KNOCK_Y;
+  cat.wobble = 0.3; cat.wobbleV = 0; cat.wobbleAngle = Math.PI / 2;
+  if (runShield) {
+    // Щит из магазина поглощает удар: жизнь не теряем
+    runShield = false;
+    invuln = 0.9;
+    spawnBurst(cat.x, cat.y, 14, 'b', nx * 2, -1.5);
+    sfxShield();
+  } else {
+    spawnBurst(cat.x, cat.y, 14, 'r', nx * 2, -1.5);
+    loseLifeFromSaw();
+  }
+}
+
 function checkSawCollision() {
   if (invuln > 0) return;
   for (let i = 0; i < saws.length; i++) {
@@ -915,21 +1022,25 @@ function checkSawCollision() {
     const rr = 1 * 0.82 + s.r * 0.82;
     if (dx * dx + dy * dy < rr * rr) {
       const d = Math.hypot(dx, dy) || 1;
-      const nx = dx / d;
-      // Отбрасывание кота вниз с импульсом
-      cat.vx = nx * SAW_KNOCK_X;
-      cat.vy = SAW_KNOCK_Y;
-      cat.wobble = 0.3; cat.wobbleV = 0; cat.wobbleAngle = Math.PI / 2;
-      if (runShield) {
-        // Щит из магазина поглощает удар: жизнь не теряем
-        runShield = false;
-        invuln = 0.9;
-        spawnBurst(cat.x, cat.y, 14, 'b', nx * 2, -1.5);
-        sfxShield();
-      } else {
-        spawnBurst(cat.x, cat.y, 14, 'r', nx * 2, -1.5);
-        loseLifeFromSaw();
-      }
+      hitHazard(dx / d);
+      break;
+    }
+  }
+}
+
+function checkLaserCollision() {
+  if (invuln > 0) return;
+  for (let i = 0; i < lasers.length; i++) {
+    const l = lasers[i];
+    if (!l.active) continue;
+    const hw = l.w / 2, hh = 0.1;
+    const cx = Math.max(l.x - hw, Math.min(cat.x, l.x + hw));
+    const cy = Math.max(l.y - hh, Math.min(cat.y, l.y + hh));
+    const dx = cat.x - cx, dy = cat.y - cy;
+    if (dx * dx + dy * dy < 0.85 * 0.85) {
+      let nx = cat.x < l.x ? -1 : 1;
+      if (Math.abs(cat.x - l.x) < 0.25) nx = Math.random() < 0.5 ? -1 : 1;
+      hitHazard(nx);
       break;
     }
   }
@@ -1010,6 +1121,29 @@ function updateParticles(dt) {
 }
 
 function updateEntities(dt) {
+  // Платформы: движение по горизонтали и разрушение хрупких
+  for (let i = 0; i < platforms.length; i++) {
+    const p = platforms[i];
+    if (p.dead) continue;
+    if (p.kind === 'move') {
+      const nx = p.baseX + Math.sin(gameTime * p.freq + p.phase) * p.amp - p.w / 2;
+      p.dx = nx - p.x;
+      p.x = nx;
+      // Кот, стоящий на платформе, едет вместе с ней
+      if (state === 'playing' && cat.onGround && Math.abs(cat.y - 1 - p.y) < 0.14 && cat.x > p.x - 0.4 && cat.x < p.x + p.w + 0.4) {
+        cat.x += p.dx;
+      }
+    }
+    if (p.breaking) {
+      p.breakT -= dt;
+      if (p.breakT <= 0) {
+        p.dead = true;
+        if (state === 'playing') sfxCrumble();
+        spawnBurst(p.x + p.w / 2, p.y - 0.2, 16, 'w', 0, 0.5);
+      }
+    }
+  }
+
   // Рыбки покачиваются в цепочках
   for (let i = 0; i < fishes.length; i++) {
     const f = fishes[i];
@@ -1056,6 +1190,28 @@ function updateEntities(dt) {
     s.nearTop = (s.y < camTop + 3.2 && s.y > camTop - 1.5);
   }
 
+  // Лазерные барьеры: включаются и выключаются по циклу
+  for (let i = 0; i < lasers.length; i++) {
+    const l = lasers[i];
+    const cycle = l.onT + l.offT;
+    let tt = (gameTime + l.phase) % cycle;
+    if (tt < 0) tt += cycle;
+    l.active = tt < l.onT;
+    l.warn = !l.active && tt > cycle - 0.4;
+    if (!l.alerted && l.y < camTop + 6.5 && l.y > camTop - 6) {
+      l.alerted = true;
+      if (state === 'playing' && gameTime - lastAlertT > 0.4) {
+        lastAlertT = gameTime;
+        sfxAlert();
+      }
+    }
+    if (l.active && !l.wasActive && state === 'playing' && l.y < camTop + 1 && l.y > camBottom - 3) {
+      sfxLaser();
+    }
+    l.wasActive = l.active;
+    l.nearTop = (l.y < camTop + 3.2 && l.y > camTop - 1.5);
+  }
+
   updateParticles(dt);
 }
 
@@ -1066,13 +1222,18 @@ function cullAndPrune(dt) {
   const below = camBottom - 14;
   if (platforms.length) {
     let need = false;
-    for (let i = 0; i < platforms.length; i++) { if (platforms[i].y < below) { need = true; break; } }
-    if (need) platforms = platforms.filter(function (p) { return p.y >= below; });
+    for (let i = 0; i < platforms.length; i++) { if (platforms[i].dead || platforms[i].y < below) { need = true; break; } }
+    if (need) platforms = platforms.filter(function (p) { return !p.dead && p.y >= below; });
   }
   if (saws.length) {
     let need = false;
     for (let i = 0; i < saws.length; i++) { if (saws[i].y < below) { need = true; break; } }
     if (need) saws = saws.filter(function (s) { return s.y >= below; });
+  }
+  if (lasers.length) {
+    let need = false;
+    for (let i = 0; i < lasers.length; i++) { if (lasers[i].y < below) { need = true; break; } }
+    if (need) lasers = lasers.filter(function (l) { return l.y >= below; });
   }
   if (fishes.length) {
     let need = false;
@@ -1114,6 +1275,8 @@ function fixedUpdate(dt) {
     checkPickups();
     if (state !== 'playing') return;
     checkSawCollision();
+    if (state !== 'playing') return;
+    checkLaserCollision();
     if (state !== 'playing') return;
 
     if (cat.y > bestY) bestY = cat.y;
@@ -1284,56 +1447,6 @@ function spriteCanvas(w, h) {
   return cv;
 }
 
-// ---- Тайлы стен: строятся один раз при изменении размера окна ----
-function makeWallTile(widthUnits, side) {
-  const scalePx = S * DPR;
-  const cw = Math.max(2, Math.ceil(widthUnits * scalePx));
-  const ch = Math.max(2, Math.ceil(2 * BRICK_H * scalePx));
-  const cv = spriteCanvas(cw, ch);
-  const g = cv.getContext('2d');
-  g.fillStyle = COL.black;
-  g.fillRect(0, 0, cw, ch);
-  const bw = BRICK_W, bh = BRICK_H, gap = BRICK_GAP;
-  const bwPx = (bw - gap) * scalePx;
-  const bhPx = (bh - gap) * scalePx;
-  const o = 0.14 * scalePx;
-  const r = Math.max(1, Math.min(0.14 * scalePx, bwPx * 0.4, bhPx * 0.4));
-  const lw1 = Math.max(1.6, 0.04 * scalePx);
-  const lw2 = Math.max(1.5, 0.045 * scalePx);
-  const lw3 = Math.max(1.1, 0.028 * scalePx);
-  const crease = Math.min(0.28 * scalePx, bhPx * 0.34);
-  for (let row = 0; row < 2; row++) {
-    // Верхняя ячейка тайла — нечётный ряд (со сдвигом), нижняя — чётный
-    const shift = row === 0 ? bw / 2 : 0;
-    const yPx = row * bh * scalePx + (gap / 2) * scalePx;
-    for (let j = 0; j < 64; j++) {
-      let xPx;
-      if (side < 0) {
-        const xRightWorld = -SHAFT_HALF - 0.07 - j * bw - shift - gap / 2;
-        xPx = (xRightWorld - leftWallX0) * scalePx - bwPx;
-      } else {
-        const xLeftWorld = SHAFT_HALF + 0.07 + j * bw + shift + gap / 2;
-        xPx = (xLeftWorld - rightWallX0) * scalePx;
-      }
-      if (xPx > cw) break;
-      if (xPx + bwPx < 0) continue;
-      slabPx(g, xPx, yPx, bwPx, bhPx, o, r, lw1, lw2, lw3, crease);
-    }
-  }
-  return cv;
-}
-
-function buildWallTiles() {
-  const worldLeft = -viewW / 2;
-  const worldRight = viewW / 2;
-  const innerL = -SHAFT_HALF - 0.07;
-  const innerR = SHAFT_HALF + 0.07;
-  leftWallX0 = worldLeft - 0.5;
-  rightWallX0 = innerR;
-  leftTile = makeWallTile(innerL - leftWallX0, -1);
-  rightTile = makeWallTile((worldRight + 0.5) - innerR, 1);
-}
-
 // ---- Спрайты (рисуются один раз): рыбка, сердечко, пила, свечение ----
 function drawSawShapeTo(g, rad) {
   const teeth = 11;
@@ -1453,27 +1566,134 @@ function drawBackground() {
 }
 
 function drawWalls() {
-  if (!leftTile || !rightTile) return;
   const camTop = camBottom + viewH;
-  const tileHcss = 2 * BRICK_H * S;
-  const tileWL = leftTile.width / DPR, tileWR = rightTile.width / DPR;
-  let mMin = Math.floor(camBottom / BRICK_H) - 1;
-  if (mMin % 2 !== 0) mMin -= 1;
-  const xL = X(leftWallX0), xR = X(rightWallX0);
-  for (let m = mMin; m * BRICK_H < camTop + BRICK_H; m += 2) {
-    // Нижняя (чётная) ячейка тайла соответствует ячейке m
-    const sy = Y(m * BRICK_H) - tileHcss;
-    ctx.drawImage(leftTile, xL, sy, tileWL, tileHcss);
-    ctx.drawImage(rightTile, xR, sy, tileWR, tileHcss);
+  const worldLeft = -viewW / 2;
+  const worldRight = viewW / 2;
+  const innerL = -SHAFT_HALF - 0.07;
+  const innerR = SHAFT_HALF + 0.07;
+  const bevel = 0.26; // тёмная фаска вдоль внутренней кромки (в мировых единицах)
+  const lwEdge = Math.max(1.5, 0.035 * S);
+
+  // Ровные белые стены-панели на всю высоту экрана (без кирпичей и выступов)
+  ctx.fillStyle = COL.white;
+  ctx.fillRect(X(worldLeft) - 2, 0, X(innerL) - X(worldLeft) + 2, H);
+  ctx.fillRect(X(innerR), 0, X(worldRight) - X(innerR) + 2, H);
+
+  // Тонкие горизонтальные швы — строго заподлицо с плоскостью стены
+  ctx.save();
+  ctx.strokeStyle = COL.black;
+  ctx.lineWidth = Math.max(1, 0.025 * S);
+  ctx.beginPath();
+  const seam = 2.2;
+  const k0 = Math.floor(camBottom / seam);
+  const k1 = Math.ceil(camTop / seam);
+  for (let k = k0; k <= k1; k++) {
+    const sy = Y(k * seam);
+    ctx.moveTo(X(worldLeft), sy);
+    ctx.lineTo(X(innerL - bevel), sy);
+    ctx.moveTo(X(innerR + bevel), sy);
+    ctx.lineTo(X(worldRight), sy);
   }
+  ctx.stroke();
+  ctx.restore();
+
+  // Тёмная фаска у края шахты (часть ровной стены)
+  ctx.fillStyle = COL.black;
+  ctx.fillRect(X(innerL - bevel), 0, bevel * S, H);
+  ctx.fillRect(X(innerR), 0, bevel * S, H);
+
+  // Белые кромки на границе с шахтой
+  ctx.fillStyle = COL.white;
+  ctx.fillRect(X(innerL) - lwEdge, 0, lwEdge, H);
+  ctx.fillRect(X(innerR + bevel), 0, lwEdge, H);
 }
 
 function drawPlatforms() {
   const camTop = camBottom + viewH;
   for (let i = 0; i < platforms.length; i++) {
     const p = platforms[i];
+    if (p.dead) continue;
     if (p.y + 1.2 < camBottom || p.y - p.h - 1.2 > camTop) continue;
+    ctx.save();
+    if (p.breaking) ctx.translate(Math.sin(gameTime * 85) * 0.045 * S, 0);
     drawSlab(p.x, p.y, p.w, p.h, 0.15);
+    const sx = X(p.x), sy = Y(p.y), sw = p.w * S, sh = p.h * S;
+
+    if (p.kind === 'bounce') {
+      // Синяя пружинная накладка на верхней грани
+      const padH = Math.max(4, Math.min(0.24 * S, sh * 0.34));
+      const padX = sx + 0.12 * S, padY = sy + Math.max(1, 0.03 * S), padW = Math.max(4, sw - 0.24 * S);
+      ctx.fillStyle = COL.blue;
+      rrPx(ctx, padX, padY, padW, padH, padH * 0.45);
+      ctx.fill();
+      ctx.strokeStyle = COL.white;
+      ctx.lineWidth = Math.max(1.2, 0.03 * S);
+      ctx.stroke();
+      // Белые стрелки вверх
+      ctx.fillStyle = COL.white;
+      const n = Math.max(1, Math.floor(p.w / 0.85));
+      const aw = Math.min(0.15 * S, padW / (n * 2.6));
+      const ah = padH * 0.62;
+      for (let k = 0; k < n; k++) {
+        const cx2 = padX + padW * (k + 0.5) / n;
+        const cy2 = padY + padH * 0.5;
+        ctx.beginPath();
+        ctx.moveTo(cx2, cy2 - ah * 0.62);
+        ctx.lineTo(cx2 + aw, cy2 + ah * 0.08);
+        ctx.lineTo(cx2 + aw * 0.4, cy2 + ah * 0.08);
+        ctx.lineTo(cx2 + aw * 0.4, cy2 + ah * 0.55);
+        ctx.lineTo(cx2 - aw * 0.4, cy2 + ah * 0.55);
+        ctx.lineTo(cx2 - aw * 0.4, cy2 + ah * 0.08);
+        ctx.lineTo(cx2 - aw, cy2 + ah * 0.08);
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (p.kind === 'crumble') {
+      // Трещины на хрупкой платформе
+      ctx.save();
+      ctx.strokeStyle = p.breaking ? COL.red : COL.black;
+      ctx.lineWidth = Math.max(1.4, 0.04 * S);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      const pts = [[0.14, 0.62], [0.27, 0.3], [0.4, 0.68], [0.54, 0.32], [0.68, 0.64], [0.85, 0.36]];
+      ctx.beginPath();
+      for (let k = 0; k < pts.length; k++) {
+        const px2 = sx + pts[k][0] * sw;
+        const py2 = sy + pts[k][1] * sh;
+        if (k === 0) ctx.moveTo(px2, py2); else ctx.lineTo(px2, py2);
+      }
+      ctx.stroke();
+      // короткая трещинка-отвод
+      const bx = sx + 0.54 * sw, by = sy + 0.32 * sh;
+      ctx.beginPath();
+      ctx.moveTo(bx, by); ctx.lineTo(bx + 0.1 * sw, by + 0.3 * sh);
+      ctx.stroke();
+      ctx.restore();
+    } else if (p.kind === 'move') {
+      // Стрелки «влево-вправо» на передней грани
+      ctx.save();
+      ctx.strokeStyle = COL.black;
+      ctx.fillStyle = COL.black;
+      ctx.lineWidth = Math.max(1.4, 0.04 * S);
+      const mx = sx + sw / 2, my = sy + sh * 0.63;
+      const aw = Math.max(8, Math.min(0.3 * S, sw * 0.17));
+      ctx.beginPath();
+      ctx.moveTo(mx - aw * 0.55, my);
+      ctx.lineTo(mx + aw * 0.55, my);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(mx - aw * 0.6, my);
+      ctx.lineTo(mx - aw * 0.18, my - aw * 0.32);
+      ctx.lineTo(mx - aw * 0.18, my + aw * 0.32);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(mx + aw * 0.6, my);
+      ctx.lineTo(mx + aw * 0.18, my - aw * 0.32);
+      ctx.lineTo(mx + aw * 0.18, my + aw * 0.32);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
   }
 }
 
@@ -1591,6 +1811,74 @@ function drawSaws() {
   }
 }
 
+function drawLasers() {
+  const camTop = camBottom + viewH;
+  for (let i = 0; i < lasers.length; i++) {
+    const l = lasers[i];
+    if (l.y < camBottom - 3 || l.y > camTop + 3) continue;
+    const sx = X(l.x), sy = Y(l.y);
+    const hw = l.w * S / 2;
+    const x0 = sx - hw, x1 = sx + hw;
+    const nodeW = Math.max(8, 0.3 * S), nodeH = Math.max(14, 0.56 * S);
+    ctx.save();
+    if (l.active) {
+      // Красный луч с белой сердцевиной и свечением
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = COL.red;
+      ctx.lineWidth = Math.max(9, 0.34 * S);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = COL.red;
+      ctx.lineWidth = Math.max(4, 0.13 * S);
+      ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
+      ctx.strokeStyle = COL.white;
+      ctx.lineWidth = Math.max(1.5, 0.045 * S);
+      ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
+    } else if (l.warn) {
+      // Мигание перед включением
+      const blink = 0.35 + 0.65 * Math.abs(Math.sin(gameTime * 22));
+      ctx.globalAlpha = blink;
+      ctx.strokeStyle = COL.red;
+      ctx.lineWidth = Math.max(1.5, 0.05 * S);
+      ctx.setLineDash([0.18 * S, 0.16 * S]);
+      ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
+    } else {
+      // Выключен — еле заметный пунктир
+      ctx.globalAlpha = 0.16;
+      ctx.strokeStyle = COL.red;
+      ctx.lineWidth = Math.max(1.2, 0.03 * S);
+      ctx.setLineDash([0.1 * S, 0.2 * S]);
+      ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    // Излучатели по краям луча
+    for (let s = -1; s <= 1; s += 2) {
+      const nx = s < 0 ? x0 : x1;
+      ctx.fillStyle = COL.white;
+      rrPx(ctx, nx - nodeW / 2, sy - nodeH / 2, nodeW, nodeH, Math.min(nodeW, nodeH) * 0.25);
+      ctx.fill();
+      ctx.strokeStyle = COL.black;
+      ctx.lineWidth = Math.max(1.5, 0.04 * S);
+      ctx.stroke();
+      ctx.fillStyle = (l.active || l.warn) ? COL.red : COL.black;
+      ctx.beginPath();
+      ctx.arc(nx, sy, Math.max(2, nodeW * 0.22), 0, TAU);
+      ctx.fill();
+    }
+    // Свечение, если лазер рядом с верхним краем
+    if (l.nearTop || (l.y > camTop - 0.8 && l.y < camTop + 4.5)) {
+      const pulse = 0.55 + 0.45 * Math.sin(gameTime * 11 + l.phase);
+      const gr = Math.max(hw * 1.15, 0.9 * S);
+      ctx.globalAlpha = 0.3 * pulse;
+      ctx.drawImage(glowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+}
+
 function drawEdgeWarnings() {
   if (state !== 'playing') return;
   const camTop = camBottom + viewH;
@@ -1604,6 +1892,24 @@ function drawEdgeWarnings() {
       ctx.globalAlpha = 0.42 * pulse + 0.12;
       ctx.drawImage(glowSpr, sx - r, -r, r * 2, r * 2);
       // Красный шеврон у верхнего края
+      ctx.globalAlpha = 0.55 + 0.45 * pulse;
+      ctx.fillStyle = COL.red;
+      const aw = Math.max(10, 0.28 * S), ah = Math.max(8, 0.2 * S);
+      ctx.beginPath();
+      ctx.moveTo(sx - aw, 0); ctx.lineTo(sx + aw, 0); ctx.lineTo(sx, ah);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    }
+  }
+  for (let i = 0; i < lasers.length; i++) {
+    const l = lasers[i];
+    if (l.y > camTop - 0.6 && l.y < camTop + 4.2) {
+      const sx = X(l.x);
+      const pulse = 0.5 + 0.5 * Math.sin(gameTime * 11 + l.phase);
+      const r = Math.max(46, l.w * S * 0.7);
+      ctx.save();
+      ctx.globalAlpha = 0.36 * pulse + 0.1;
+      ctx.drawImage(glowSpr, sx - r, -r * 0.7, r * 2, r * 1.4);
       ctx.globalAlpha = 0.55 + 0.45 * pulse;
       ctx.fillStyle = COL.red;
       const aw = Math.max(10, 0.28 * S), ah = Math.max(8, 0.2 * S);
@@ -2012,6 +2318,7 @@ function render() {
   drawFishChains();
   drawHearts();
   drawSaws();
+  drawLasers();
   drawParticles();
   drawCatFigure();
   drawRunEffects();
