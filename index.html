@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Косатка — ввысь за рыбками</title>
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Косатка">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 /* ==================== ПАЛИТРА: только чёрный, белый, красный, синий ==================== */
 :root {
@@ -139,7 +146,7 @@ html, body {
 .item-price { flex: 0 0 auto; font-size: 12.5px; font-weight: 900; color: var(--white); white-space: nowrap; }
 .item-card.poor .item-price { color: var(--red); }
 
-#muteBtn, #pauseBtn {
+#muteBtn, #pauseBtn, #fsBtn {
   position: absolute; bottom: 10px; z-index: 40;
   font-family: inherit; font-size: 12px; font-weight: 800;
   color: var(--white); background: var(--black);
@@ -148,6 +155,7 @@ html, body {
 }
 #muteBtn { right: 10px; }
 #pauseBtn { left: 10px; }
+#fsBtn { left: 50%; transform: translateX(-50%); white-space: nowrap; }
 #muteBtn.off { color: var(--red); border-color: var(--red); }
 </style>
 </head>
@@ -2248,6 +2256,7 @@ function startGame() {
   goEl.classList.add('hidden');
   pauseEl.classList.add('hidden');
   pauseBtn.classList.remove('hidden');
+  updateFsBtn();
 }
 
 function goToMenu() {
@@ -2268,6 +2277,7 @@ function goToMenu() {
   resetCat();
   showTab('play');
   updateMenuUI();
+  updateFsBtn();
 }
 
 function gameOver() {
@@ -2286,6 +2296,7 @@ function gameOver() {
   pauseEl.classList.add('hidden');
   pauseBtn.classList.add('hidden');
   updateBalanceUI();
+  updateFsBtn();
 }
 
 /* ---------- ПАУЗА ---------- */
@@ -2347,6 +2358,8 @@ function frame(now) {
 
 /* ==================== ИКОНКА ВКЛАДКИ (PNG в data-URI, без внешних запросов) ==================== */
 (function () {
+  // Не дублируем, если страница уже загрузила стандартный favicon
+  if (document.querySelector('link[rel="icon"]')) return;
   const iconLink = document.createElement('link');
   iconLink.rel = 'icon';
   iconLink.type = 'image/png';
@@ -2364,6 +2377,54 @@ updateMenuUI();
 resetWorld();
 resetCat();
 requestAnimationFrame(frame);
+
+/* ==================== 14. PWA: ПОЛНЫЙ ЭКРАН И SERVICE WORKER ==================== */
+let fsBtn = document.getElementById('fsBtn');
+if (!fsBtn) {
+  fsBtn = document.createElement('button');
+  fsBtn.id = 'fsBtn';
+  fsBtn.type = 'button';
+  fsBtn.className = 'hidden';
+  container.appendChild(fsBtn);
+}
+
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function canFullscreen() {
+  const el = document.documentElement;
+  return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+}
+function updateFsBtn() {
+  if (!canFullscreen()) { fsBtn.classList.add('hidden'); return; }
+  const inGame = state === 'playing' || state === 'paused';
+  fsBtn.classList.toggle('hidden', !inGame);
+  fsBtn.textContent = isFullscreen() ? 'Обычный экран' : 'На весь экран';
+}
+function toggleFullscreen() {
+  try {
+    if (isFullscreen()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) { const p = exit.call(document); if (p && p.catch) p.catch(function () {}); }
+    } else {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) { const p = req.call(el); if (p && p.catch) p.catch(function () {}); }
+    }
+  } catch (e) { /* ignore */ }
+}
+fsBtn.addEventListener('click', function () { initAudio(); toggleFullscreen(); });
+document.addEventListener('fullscreenchange', updateFsBtn);
+document.addEventListener('webkitfullscreenchange', updateFsBtn);
+window.addEventListener('load', updateFsBtn);
+window.addEventListener('resize', updateFsBtn);
+
+// Регистрация service worker для установки как PWA и офлайн-работы
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () { /* без SW игра тоже работает */ });
+  });
+}
 </script>
 </body>
 </html>
