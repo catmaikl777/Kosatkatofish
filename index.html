@@ -35,10 +35,21 @@ html, body {
 }
 #c { display: block; width: 100%; height: 100%; touch-action: none; }
 
+/* Скрытый зонд: через него JS узнаёт безопасные зоны iPhone (вырез/«шапка», home indicator) */
+#safeProbe {
+  position: fixed; left: 0; top: 0; width: 0; height: 0;
+  visibility: hidden; pointer-events: none; z-index: -1;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+}
+
 /* ==================== ОВЕРЛЕИ ==================== */
 .overlay {
   position: absolute; inset: 0; z-index: 10;
-  display: flex; padding: 14px;
+  display: flex;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
   background: rgba(0, 0, 0, 0.8);
   overflow-y: auto; touch-action: pan-y;
 }
@@ -147,19 +158,20 @@ html, body {
 .item-card.poor .item-price { color: var(--red); }
 
 #muteBtn, #pauseBtn, #fsBtn {
-  position: absolute; bottom: 10px; z-index: 40;
+  position: absolute; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 40;
   font-family: inherit; font-size: 12px; font-weight: 800;
   color: var(--white); background: var(--black);
   border: 2px solid var(--white); border-radius: 12px;
   padding: 8px 10px; cursor: pointer; touch-action: manipulation;
 }
-#muteBtn { right: 10px; }
-#pauseBtn { left: 10px; }
+#muteBtn { right: calc(10px + env(safe-area-inset-right, 0px)); }
+#pauseBtn { left: calc(10px + env(safe-area-inset-left, 0px)); }
 #fsBtn { left: 50%; transform: translateX(-50%); white-space: nowrap; }
 #muteBtn.off { color: var(--red); border-color: var(--red); }
 </style>
 </head>
 <body>
+<div id="safeProbe" aria-hidden="true"></div>
 <div id="game">
   <canvas id="c"></canvas>
 
@@ -285,6 +297,8 @@ const equippedEl = document.getElementById('equipped');
 const fishBalShopEl = document.getElementById('fishBalShop');
 
 let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
+// Безопасные зоны iPhone: вырез/«шапка» сверху, home indicator снизу, вырезы в ландшафте
+const SAFE = { top: 0, bottom: 0, left: 0, right: 0 };
 
 // Ограничение числа пикселей холста для стабильной производительности
 const MAX_CANVAS_PIXELS = 5500000;
@@ -293,7 +307,18 @@ const MAX_CANVAS_PIXELS = 5500000;
 let hudGrad = null;
 let fishSpr = null, heartSpr = null, sawSpr = null, glowSpr = null;
 
+function readSafeArea() {
+  const probe = document.getElementById('safeProbe');
+  if (!probe) return;
+  const pcs = getComputedStyle(probe);
+  SAFE.top = parseFloat(pcs.paddingTop) || 0;
+  SAFE.bottom = parseFloat(pcs.paddingBottom) || 0;
+  SAFE.left = parseFloat(pcs.paddingLeft) || 0;
+  SAFE.right = parseFloat(pcs.paddingRight) || 0;
+}
+
 function resize() {
+  readSafeArea();
   const r = container.getBoundingClientRect();
   W = Math.max(200, r.width);
   H = Math.max(200, r.height);
@@ -308,16 +333,23 @@ function resize() {
   viewW = W / S;
   viewH = H / S;
   computeMaxSwipe();
-  hudGrad = ctx.createLinearGradient(0, 0, 0, 92);
+  hudGrad = ctx.createLinearGradient(0, 0, 0, SAFE.top + 92);
   hudGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
   hudGrad.addColorStop(1, 'rgba(0,0,0,0)');
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', resize);
+}
 
 // Мировые координаты -> экранные (мировой Y направлен вверх)
 function X(wx) { return W / 2 + wx * S; }
-function Y(wy) { return H / 2 - (wy - (camBottom + viewH / 2)) * S; }
+// Центр игрового поля смещён под безопасную зону: кот и камера не прячутся под вырезом/«шапкой» iPhone
+function Y(wy) {
+  const shift = (SAFE.top - SAFE.bottom) / 2;
+  return H / 2 + shift - (wy - (camBottom + viewH / 2)) * S;
+}
 
 /* ==================== 3. ПРОФИЛЬ (localStorage) ==================== */
 const STORE_KEY = 'kotklubok_v1';
@@ -2255,10 +2287,16 @@ function drawSwipeAim() {
 
 /* ---------- HUD ---------- */
 function drawHUD() {
+  // Отступ сверху учитывает вырез/«шапку» iPhone, снизу/по бокам — home indicator и вырезы в ландшафте
+  const topY = SAFE.top + 14;
+  const xLeft = 16 + SAFE.left;
+  const xRight = W - 22 - SAFE.right;
+  const xCenter = W / 2 + (SAFE.left - SAFE.right) / 2;
+
   // Затемняющая полоса сверху (градиент закэширован при resize)
   if (hudGrad) {
     ctx.fillStyle = hudGrad;
-    ctx.fillRect(0, 0, W, 92);
+    ctx.fillRect(0, 0, W, SAFE.top + 92);
   }
 
   ctx.textBaseline = 'top';
@@ -2271,9 +2309,9 @@ function drawHUD() {
   const scoreText = score + ' м';
   ctx.lineWidth = 6;
   ctx.strokeStyle = COL.black;
-  ctx.strokeText(scoreText, 16, 14);
+  ctx.strokeText(scoreText, xLeft, topY);
   ctx.fillStyle = COL.white;
-  ctx.fillText(scoreText, 16, 14);
+  ctx.fillText(scoreText, xLeft, topY);
 
   // Рыбки (валюта) — спрайт рыбки вместо векторной отрисовки
   const fishFont = Math.round(Math.max(18, Math.min(28, W * 0.052)));
@@ -2282,34 +2320,35 @@ function drawHUD() {
   const tw = ctx.measureText(fishText).width;
   const iw = fishFont * 1.25;
   const totalW = iw + 6 + tw;
-  const bx = W / 2 - totalW / 2;
+  const bx = xCenter - totalW / 2;
   const fs = fishFont * 1.05; // пикселей на мировой юнит
   const fk = fs / 100;
   ctx.drawImage(fishSpr,
-    (bx + iw * 0.55) - 72 * fk, (14 + fishFont * 0.5) - 48 * fk,
+    (bx + iw * 0.55) - 72 * fk, (topY + fishFont * 0.5) - 48 * fk,
     128 * fk, 96 * fk);
   ctx.textAlign = 'left';
   ctx.lineWidth = 6;
   ctx.strokeStyle = COL.black;
-  ctx.strokeText(fishText, bx + iw + 6, 14);
+  ctx.strokeText(fishText, bx + iw + 6, topY);
   ctx.fillStyle = COL.white;
-  ctx.fillText(fishText, bx + iw + 6, 14);
+  ctx.fillText(fishText, bx + iw + 6, topY);
 
   // Жизни (сердечки справа, спрайтом): заполненные — белые, потерянные — гашёные
   const hs = Math.max(12, Math.min(16, W * 0.034));
-  let hx = W - 22 - hs;
+  const heartY = topY + scoreFont * 0.45;
+  let hx = xRight - hs;
   for (let i = 0; i < maxLives; i++) {
     const on = i < lives;
     ctx.save();
     ctx.globalAlpha = on ? 1 : 0.26;
-    drawHeartSprite(hx, 14 + scoreFont * 0.45, hs * 1.25);
+    drawHeartSprite(hx, heartY, hs * 1.25);
     ctx.restore();
     hx -= hs * 1.65;
   }
   // Значок щита под жизнями, если активен
   if (runShield) {
     ctx.save();
-    ctx.translate(hx + hs * 0.35, 14 + scoreFont * 0.45);
+    ctx.translate(hx + hs * 0.35, heartY);
     const sc = hs * 0.07;
     ctx.scale(sc, sc);
     ctx.beginPath();
