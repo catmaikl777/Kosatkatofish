@@ -2632,6 +2632,12 @@ function onSkinClick(id) {
 }
 
 function startGame() {
+  // Если уже скачалось обновление — начинаем новую версию, а не старую
+  if (updatePending && !updateReloading) {
+    updateReloading = true;
+    try { location.reload(); } catch (e) { /* ignore */ }
+    return;
+  }
   initAudio();
   if (document.activeElement && document.activeElement.blur) {
     try { document.activeElement.blur(); } catch (e) { /* ignore */ }
@@ -2686,6 +2692,7 @@ function goToMenu() {
   showTab('play');
   updateMenuUI();
   updateFsBtn();
+  applyPendingUpdate();
 }
 
 function gameOver() {
@@ -2831,6 +2838,65 @@ window.addEventListener('resize', updateFsBtn);
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', function () {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () { /* без SW игра тоже работает */ });
+  });
+}
+
+/* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
+// Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
+const APP_VERSION = '7';
+let updatePending = false;
+let updateReloading = false;
+
+// Перезагружаемся на новую версию, только когда игрок не в середине забега
+function applyPendingUpdate() {
+  if (!updatePending || updateReloading) return;
+  if (state === 'playing' || state === 'paused') return;
+  updateReloading = true;
+  try { location.reload(); } catch (e) { /* ignore */ }
+}
+
+function checkForUpdate() {
+  if (location.protocol === 'file:' || !navigator.onLine) return;
+  // Заодно просим service worker проверить обновление своего скрипта
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (reg && reg.update) reg.update().catch(function () {});
+    }).catch(function () {});
+  }
+  fetch('./version.json', { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (d) {
+      if (!d || !d.version || d.version === APP_VERSION) return;
+      // Защита от повторной перезагрузки, если CDN ещё отдаёт старый index.html
+      try {
+        const lastVer = sessionStorage.getItem('upd_ver') || '';
+        const lastAt = Number(sessionStorage.getItem('upd_at') || 0);
+        if (lastVer === d.version && Date.now() - lastAt < 20000) return;
+        sessionStorage.setItem('upd_ver', d.version);
+        sessionStorage.setItem('upd_at', String(Date.now()));
+      } catch (e) { /* ignore */ }
+      updatePending = true;
+      applyPendingUpdate();
+    })
+    .catch(function () {});
+}
+
+window.addEventListener('load', checkForUpdate);
+window.addEventListener('pageshow', checkForUpdate);
+window.addEventListener('focus', checkForUpdate);
+window.addEventListener('online', checkForUpdate);
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden) checkForUpdate();
+});
+setInterval(checkForUpdate, 60000);
+
+// Когда новый service worker берёт управление — тихо обновляемся (если не в забеге)
+if ('serviceWorker' in navigator) {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', function () {
+    if (!hadController) return;
+    updatePending = true;
+    applyPendingUpdate();
   });
 }
 </script>
