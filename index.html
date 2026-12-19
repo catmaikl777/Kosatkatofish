@@ -358,8 +358,23 @@ const SWIPE_MIN_V = 8;      // скорость импульса при коро
 const SWIPE_MAX_V = 20;     // скорость импульса при максимальном свайпе
 const START_LIVES = 3;      // базовый максимум жизней (3); «Запасное сердце» даёт 4 на одну игру
 const INVULN_TIME = 1.5;    // неуязвимость после удара пилой
-const TAIL_NODES = 8;
-const TAIL_SEG = 0.33;
+const TAIL_NODES = 12;
+const TAIL_SEG = 0.14;
+// Естественная форма хвоста: плавная J-дуга от основания наружу и вверх (смещения в мировых единицах)
+const TAIL_POSE = (function () {
+  const arr = [];
+  let x = 0, y = 0;
+  for (let i = 0; i < TAIL_NODES; i++) {
+    if (i > 0) {
+      const t = i / (TAIL_NODES - 1);
+      const ang = -0.95 + t * 2.55;
+      x += Math.cos(ang) * TAIL_SEG;
+      y += Math.sin(ang) * TAIL_SEG;
+    }
+    arr.push({ x: x, y: y });
+  }
+  return arr;
+})();
 const SAW_KNOCK_X = 6.5;
 const SAW_KNOCK_Y = -9.5;
 const SKIN_ORDER = ['black', 'white', 'red', 'ghost', 'neon', 'comet', 'star'];
@@ -1197,16 +1212,16 @@ function generateUpTo(limitY) {
 
 /* ==================== 7. ФИЗИКА ==================== */
 function initTail() {
-  const ax = cat.x + 0.34, ay = cat.y - 0.82;
+  const a = tailAnchor();
   cat.tail = [];
   for (let i = 0; i < TAIL_NODES; i++) {
-    const px = ax, py = ay - i * TAIL_SEG;
+    const px = a.x + TAIL_POSE[i].x, py = a.y + TAIL_POSE[i].y;
     cat.tail.push({ x: px, y: py, px: px, py: py });
   }
 }
 
 function tailAnchor() {
-  return { x: cat.x + 0.34, y: cat.y - 0.82 };
+  return { x: cat.x + 0.4, y: cat.y - 0.78 };
 }
 
 function updateTail(dt) {
@@ -1214,21 +1229,34 @@ function updateTail(dt) {
   const n = cat.tail;
   if (!n || n.length < 2) return;
   n[0].x = a.x; n[0].y = a.y; n[0].px = a.x; n[0].py = a.y;
-  const damp = 0.98;
-  const gTail = 42;
-  for (let i = 1; i < n.length; i++) {
+  const cnt = n.length;
+  const damp = 0.975;      // лёгкое затухание колебаний
+  const maxStep = 0.3;
+  const spring = 70;       // пружина к естественной дуге (хвост возвращается в форму и «дышит»)
+  // Инерция: при быстром движении кота кончик отстаёт
+  const lagX = Math.max(-0.35, Math.min(0.35, -cat.vx * 0.018));
+  const lagY = Math.max(-0.35, Math.min(0.35, -cat.vy * 0.018));
+  for (let i = 1; i < cnt; i++) {
     const node = n[i];
     let vx = (node.x - node.px) * damp;
     let vy = (node.y - node.py) * damp;
     const sp2 = vx * vx + vy * vy;
-    const maxStep = 0.32;
     if (sp2 > maxStep * maxStep) {
       const k = maxStep / Math.sqrt(sp2);
       vx *= k; vy *= k;
     }
     node.px = node.x; node.py = node.y;
-    node.x += vx;
-    node.y += vy - gTail * dt * dt;
+    const t = i / (cnt - 1);
+    // Целевая точка на дуге + отставание по инерции
+    const tx = a.x + TAIL_POSE[i].x + lagX * t * t;
+    const ty = a.y + TAIL_POSE[i].y + lagY * t * t;
+    // Лёгкое покачивание кончика, чтобы хвост «жил» даже в покое
+    const sway = Math.sin(gameTime * 2.4 - t * 2.8) * 5.0 * t;
+    const axx = (tx - node.x) * spring + sway;
+    const ayy = (ty - node.y) * spring;
+    node.x += vx + axx * dt * dt;
+    node.y += vy + ayy * dt * dt;
+    // Длина сегмента постоянна
     const prev = n[i - 1];
     let dx = node.x - prev.x, dy = node.y - prev.y;
     let d = Math.hypot(dx, dy);
@@ -1236,6 +1264,29 @@ function updateTail(dt) {
     const f = TAIL_SEG / d;
     node.x = prev.x + dx * f;
     node.y = prev.y + dy * f;
+  }
+  // Изгибная жёсткость: сглаживаем изломы, затем снова восстанавливаем длины
+  const bendK = 0.12;
+  for (let i = 1; i < cnt - 1; i++) {
+    const p0 = n[i - 1], p1 = n[i], p2 = n[i + 1];
+    const mx = (p0.x + p2.x) * 0.5, my = (p0.y + p2.y) * 0.5;
+    p1.x += (mx - p1.x) * bendK;
+    p1.y += (my - p1.y) * bendK;
+  }
+  for (let i = 1; i < cnt; i++) {
+    const prev = n[i - 1], node = n[i];
+    let dx = node.x - prev.x, dy = node.y - prev.y;
+    let d = Math.hypot(dx, dy);
+    if (d < 1e-6) { dx = 0; dy = -1; d = 1; }
+    const f = TAIL_SEG / d;
+    node.x = prev.x + dx * f;
+    node.y = prev.y + dy * f;
+  }
+  // Хвост не вылезает за стены шахты
+  const limX = SHAFT_HALF + 0.15;
+  for (let i = 1; i < cnt; i++) {
+    if (n[i].x > limX) n[i].x = limX;
+    else if (n[i].x < -limX) n[i].x = -limX;
   }
 }
 
@@ -2992,28 +3043,65 @@ function drawCatLocal(g, skin, blink, fold, lx, ly) {
 function drawTailWorld(skin) {
   const n = cat.tail;
   if (!n || n.length < 2) return;
-  ctx.save();
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = 1; i < n.length; i++) {
-      const t = i / (n.length - 1);
-      const wOuter = (0.34 - 0.17 * t) * S;
-      const wInner = Math.max(1.2, wOuter - Math.max(2.4, 0.09 * S));
-      ctx.beginPath();
-      ctx.moveTo(X(n[i - 1].x), Y(n[i - 1].y));
-      ctx.lineTo(X(n[i].x), Y(n[i].y));
-      ctx.strokeStyle = pass === 0 ? skin.line : skin.body;
-      ctx.lineWidth = pass === 0 ? wOuter : wInner;
-      ctx.stroke();
+  const cnt = n.length;
+  // Экранные точки хвоста
+  const pts = [];
+  for (let i = 0; i < cnt; i++) pts.push({ x: X(n[i].x), y: Y(n[i].y) });
+  // Гладкая кривая Катмулла–Рома: по 4 подточки на сегмент — без изломов
+  const SUB = 4;
+  const sm = [];
+  for (let i = 0; i < cnt - 1; i++) {
+    const p0 = pts[i > 0 ? i - 1 : 0], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2 < cnt ? i + 2 : cnt - 1];
+    for (let s = 0; s < SUB; s++) {
+      const t = s / SUB, t2 = t * t, t3 = t2 * t;
+      const cx = 0.5 * (2 * p1.x + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3);
+      const cy = 0.5 * (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3);
+      sm.push({ x: cx, y: cy, u: (i + t) / (cnt - 1) });
     }
   }
-  // Кончик хвоста
-  const tip = n[n.length - 1];
-  ctx.fillStyle = skin.tip;
+  sm.push({ x: pts[cnt - 1].x, y: pts[cnt - 1].y, u: 1 });
+  // Лента: ширина плавно сужается от основания к кончику
+  const wBase = 0.36 * S, wTip = 0.105 * S;
+  const left = [], right = [];
+  for (let i = 0; i < sm.length; i++) {
+    const a2 = sm[i > 0 ? i - 1 : 0], b2 = sm[i + 1 < sm.length ? i + 1 : sm.length - 1];
+    let tx = b2.x - a2.x, ty = b2.y - a2.y;
+    const tl = Math.hypot(tx, ty) || 1;
+    tx /= tl; ty /= tl;
+    const nx = -ty, ny = tx;
+    const u = sm[i].u;
+    const hw = (wTip + (wBase - wTip) * Math.pow(1 - u, 0.85)) * 0.5;
+    left.push({ x: sm[i].x + nx * hw, y: sm[i].y + ny * hw });
+    right.push({ x: sm[i].x - nx * hw, y: sm[i].y - ny * hw });
+  }
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  // Контур ленты: левая сторона → закруглённый кончик → правая сторона
+  const tipP = sm[sm.length - 1];
+  const le = left[left.length - 1], re = right[right.length - 1];
   ctx.beginPath();
-  ctx.arc(X(tip.x), Y(tip.y), 0.13 * S, 0, TAU);
+  for (let i = 0; i < left.length; i++) {
+    if (i === 0) ctx.moveTo(left[i].x, left[i].y); else ctx.lineTo(left[i].x, left[i].y);
+  }
+  ctx.arc(tipP.x, tipP.y, wTip * 0.5,
+    Math.atan2(le.y - tipP.y, le.x - tipP.x),
+    Math.atan2(re.y - tipP.y, re.x - tipP.x), true);
+  for (let i = right.length - 1; i >= 0; i--) ctx.lineTo(right[i].x, right[i].y);
+  ctx.closePath();
+  ctx.fillStyle = skin.body;
   ctx.fill();
+  ctx.strokeStyle = skin.line;
+  ctx.lineWidth = Math.max(1.6, 0.06 * S);
+  ctx.stroke();
+  // Кончик хвоста цвета скина
+  ctx.beginPath();
+  ctx.arc(tipP.x, tipP.y, Math.max(2.2, 0.115 * S), 0, TAU);
+  ctx.fillStyle = skin.tip;
+  ctx.fill();
+  ctx.strokeStyle = skin.line;
+  ctx.lineWidth = Math.max(1.3, 0.05 * S);
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -3055,16 +3143,17 @@ function drawSkinPreview(cv, id) {
   g.globalAlpha = sk.alpha;
   g.translate(size * 0.46, size * 0.54);
   g.scale(size * 0.3, size * 0.3);
-  // Хвост
+  // Хвост: плавная J-дуга от основания наружу и вверх
   g.lineCap = 'round';
   g.lineJoin = 'round';
   g.beginPath();
-  g.moveTo(0.4, 0.72);
-  g.quadraticCurveTo(1.0, 0.92, 1.0, 0.25);
-  g.strokeStyle = sk.line; g.lineWidth = 0.32; g.stroke();
+  g.moveTo(0.38, 0.78);
+  g.bezierCurveTo(0.96, 0.98, 1.26, 0.76, 1.3, 0.14);
+  g.strokeStyle = sk.line; g.lineWidth = 0.31; g.stroke();
   g.strokeStyle = sk.body; g.lineWidth = 0.2; g.stroke();
   g.fillStyle = sk.tip;
-  g.beginPath(); g.arc(1.0, 0.25, 0.13, 0, TAU); g.fill();
+  g.beginPath(); g.arc(1.3, 0.14, 0.12, 0, TAU); g.fill();
+  g.strokeStyle = sk.line; g.lineWidth = 0.05; g.stroke();
   drawCatLocal(g, sk, 0, 0, 0.45, 0.05);
   if (sk.fx) {
     // Искры/шлейф эффекта скина
