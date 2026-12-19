@@ -1574,25 +1574,44 @@ function drawWalls() {
   const bevel = 0.26; // тёмная фаска вдоль внутренней кромки (в мировых единицах)
   const lwEdge = Math.max(1.5, 0.035 * S);
 
-  // Ровные белые стены-панели на всю высоту экрана (без кирпичей и выступов)
+  // Ровные белые плоскости стен на всю высоту экрана
+  const xFL0 = X(worldLeft) - 2;   // левый край белой плоскости слева
+  const xFL1 = X(innerL - bevel);  // внутренняя кромка белой плоскости слева
+  const xFR0 = X(innerR + bevel);  // внутренняя кромка белой плоскости справа
+  const xFR1 = X(worldRight) + 2;  // правый край белой плоскости справа
   ctx.fillStyle = COL.white;
-  ctx.fillRect(X(worldLeft) - 2, 0, X(innerL) - X(worldLeft) + 2, H);
-  ctx.fillRect(X(innerR), 0, X(worldRight) - X(innerR) + 2, H);
+  ctx.fillRect(xFL0, 0, xFL1 - xFL0, H);
+  ctx.fillRect(xFR0, 0, xFR1 - xFR0, H);
 
-  // Тонкие горизонтальные швы — строго заподлицо с плоскостью стены
+  // Кирпичная текстура: ряды и вертикальные швы вразбежку, строго заподлицо (без выступов)
+  const bw = 2.4, bh = 1.2; // размер кирпича в мировых единицах
   ctx.save();
   ctx.strokeStyle = COL.black;
-  ctx.lineWidth = Math.max(1, 0.025 * S);
+  ctx.lineWidth = Math.max(1, 0.022 * S);
   ctx.beginPath();
-  const seam = 2.2;
-  const k0 = Math.floor(camBottom / seam);
-  const k1 = Math.ceil(camTop / seam);
+  const k0 = Math.floor(camBottom / bh) - 1;
+  const k1 = Math.ceil(camTop / bh) + 1;
   for (let k = k0; k <= k1; k++) {
-    const sy = Y(k * seam);
-    ctx.moveTo(X(worldLeft), sy);
-    ctx.lineTo(X(innerL - bevel), sy);
-    ctx.moveTo(X(innerR + bevel), sy);
-    ctx.lineTo(X(worldRight), sy);
+    const yb = k * bh;
+    const sy = Y(yb);
+    // горизонтальный шов ряда
+    ctx.moveTo(xFL0, sy); ctx.lineTo(xFL1, sy);
+    ctx.moveTo(xFR0, sy); ctx.lineTo(xFR1, sy);
+    // вертикальные швы вразбежку через ряд
+    const shift = (((k % 2) + 2) % 2 === 0) ? 0 : bw * 0.5;
+    const yTop = Y(yb + bh), yBot = sy;
+    // слева — от внутренней кромки наружу
+    for (let j = 0; j < 40; j++) {
+      const sx = X((innerL - bevel) - j * bw - shift);
+      if (sx < xFL0) break;
+      if (sx <= xFL1) { ctx.moveTo(sx, yTop); ctx.lineTo(sx, yBot); }
+    }
+    // справа — от внутренней кромки наружу
+    for (let j = 0; j < 40; j++) {
+      const sx = X((innerR + bevel) + j * bw + shift);
+      if (sx > xFR1) break;
+      if (sx >= xFR0) { ctx.moveTo(sx, yTop); ctx.lineTo(sx, yBot); }
+    }
   }
   ctx.stroke();
   ctx.restore();
