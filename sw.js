@@ -1,5 +1,5 @@
 /* Service worker: офлайн-кэш для PWA «Косатка — ввысь за рыбками» */
-const CACHE_NAME = 'kosatka-v5';
+const CACHE_NAME = 'kosatka-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -39,14 +39,18 @@ self.addEventListener('fetch', function (event) {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Навигация: сначала сеть (чтобы обновления игры подхватывались сразу), при отсутствии сети — кэш
+  // Навигация: всегда свежая версия из сети в обход HTTP-кэша (GitHub Pages кэширует HTML на 10 минут),
+  // при отсутствии сети — кэш
   if (req.mode === 'navigate') {
+    const freshReq = new Request(req.url, { cache: 'no-store', credentials: 'same-origin' });
     event.respondWith(
-      fetch(req).then(function (resp) {
-        const copy = resp.clone();
-        caches.open(CACHE_NAME).then(function (cache) {
-          cache.put('./index.html', copy);
-        });
+      fetch(freshReq).then(function (resp) {
+        if (resp && resp.ok) {
+          const copy = resp.clone();
+          caches.open(CACHE_NAME).then(function (cache) {
+            cache.put('./index.html', copy);
+          });
+        }
         return resp;
       }).catch(function () {
         return caches.match('./index.html').then(function (r) {
