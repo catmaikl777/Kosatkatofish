@@ -99,13 +99,55 @@ html, body {
 @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.1); } }
 .hidden { display: none !important; }
 
-#muteBtn {
-  position: absolute; right: 10px; bottom: 10px; z-index: 40;
+/* ==================== ВКЛАДКИ МЕНЮ И МАГАЗИН ==================== */
+.tabs { display: flex; gap: 8px; width: 100%; max-width: 320px; margin-bottom: 2px; }
+.tab {
+  flex: 1; font-family: inherit; font-size: 15px; font-weight: 900; letter-spacing: 1px;
+  color: var(--white); background: var(--black);
+  border: 3px solid var(--white); border-radius: 12px;
+  padding: 8px 10px; cursor: pointer; touch-action: manipulation;
+}
+.tab.active { background: var(--white); color: var(--black); }
+.tab-view { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+.shop-title {
+  margin: 0; font-size: clamp(30px, 9vw, 46px); font-weight: 900; letter-spacing: 2px;
+  color: var(--white); text-shadow: 3px 3px 0 var(--blue), 6px 6px 0 var(--red);
+}
+.shop-section {
+  align-self: flex-start; margin-top: 6px;
+  font-size: 13px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--blue);
+}
+.equipped { font-size: 12.5px; font-weight: 700; color: var(--white); opacity: 0.75; line-height: 1.35; }
+.equipped.has { color: var(--blue); opacity: 1; }
+.pause-info { font-size: 15px; font-weight: 800; color: var(--white); line-height: 1.5; }
+
+/* ==================== ПРЕДМЕТЫ ==================== */
+.items { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.item-card {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+  font-family: inherit; color: var(--white); background: var(--black);
+  border: 3px solid var(--white); border-radius: 14px; padding: 8px 10px;
+  cursor: pointer; touch-action: manipulation;
+}
+.item-card canvas { width: 52px; height: 52px; flex: 0 0 52px; display: block; }
+.item-card.owned { border-color: var(--blue); }
+.item-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.item-name { font-size: 13.5px; font-weight: 900; }
+.item-desc { font-size: 11px; font-weight: 600; opacity: 0.8; line-height: 1.25; }
+.item-have { font-size: 11px; font-weight: 900; color: var(--blue); }
+.item-price { flex: 0 0 auto; font-size: 12.5px; font-weight: 900; color: var(--white); white-space: nowrap; }
+.item-card.poor .item-price { color: var(--red); }
+
+#muteBtn, #pauseBtn {
+  position: absolute; bottom: 10px; z-index: 40;
   font-family: inherit; font-size: 12px; font-weight: 800;
   color: var(--white); background: var(--black);
   border: 2px solid var(--white); border-radius: 12px;
   padding: 8px 10px; cursor: pointer; touch-action: manipulation;
 }
+#muteBtn { right: 10px; }
+#pauseBtn { left: 10px; }
 #muteBtn.off { color: var(--red); border-color: var(--red); }
 </style>
 </head>
@@ -115,12 +157,38 @@ html, body {
 
   <div id="menu" class="overlay">
     <div class="panel">
-      <h1 class="title">Косатка <span class="title-sub">ввысь за рыбками</span></h1>
-      <p class="hint">Свайпай, чтобы прыгать</p>
-      <button id="playBtn" class="btn-main" type="button">ИГРАТЬ</button>
-      <div class="balance">Рыбок: <span id="fishBal">0</span></div>
-      <div id="skins" class="skins"></div>
-      <p class="keys">Палец или мышь — свайп в нужную сторону<br>Стрелки / WASD — импульс с клавиатуры</p>
+      <div class="tabs">
+        <button id="tabPlay" class="tab active" type="button">Игра</button>
+        <button id="tabShop" class="tab" type="button">Магазин</button>
+      </div>
+
+      <div id="viewPlay" class="tab-view">
+        <h1 class="title">Косатка <span class="title-sub">ввысь за рыбками</span></h1>
+        <p class="hint">Свайпай, чтобы прыгать</p>
+        <button id="playBtn" class="btn-main" type="button">ИГРАТЬ</button>
+        <div class="balance">Рыбок: <span id="fishBal">0</span></div>
+        <div id="equipped" class="equipped"></div>
+        <p class="keys">Палец или мышь — свайп в нужную сторону<br>Стрелки / WASD — импульс с клавиатуры<br>Esc / P — пауза</p>
+      </div>
+
+      <div id="viewShop" class="tab-view hidden">
+        <h2 class="shop-title">МАГАЗИН</h2>
+        <div class="balance">Рыбок: <span id="fishBalShop">0</span></div>
+        <div class="shop-section">Скины</div>
+        <div id="skins" class="skins"></div>
+        <div class="shop-section">Предметы на одну игру</div>
+        <div id="items" class="items"></div>
+        <p class="keys">Купленные предметы сами срабатывают в следующей игре</p>
+      </div>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay hidden">
+    <div class="panel">
+      <h2 class="go-title">ПАУЗА</h2>
+      <div id="pauseInfo" class="pause-info"></div>
+      <button id="resumeBtn" class="btn-main" type="button">ПРОДОЛЖИТЬ</button>
+      <button id="pauseMenuBtn" class="btn-link" type="button">В меню</button>
     </div>
   </div>
 
@@ -135,6 +203,7 @@ html, body {
     </div>
   </div>
 
+  <button id="pauseBtn" class="hidden" type="button">Пауза</button>
   <button id="muteBtn" type="button">Звук: вкл</button>
 </div>
 
@@ -157,8 +226,7 @@ const FRICTION = 0.98;      // трение при касании поверхн
 const MAX_SPEED = 21;
 const SWIPE_MIN_V = 8;      // скорость импульса при коротком свайпе
 const SWIPE_MAX_V = 20;     // скорость импульса при максимальном свайпе
-const MAX_LIVES = 5;
-const START_LIVES = 3;
+const START_LIVES = 3;      // базовый максимум жизней (3); «Запасное сердце» даёт 4 на одну игру
 const INVULN_TIME = 1.5;    // неуязвимость после удара пилой
 const TAIL_NODES = 8;
 const TAIL_SEG = 0.33;
@@ -171,6 +239,14 @@ const SKINS = {
   red:   { id: 'red',   name: 'Красный', price: 35, body: '#ff2233', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ffffff', bell: '#2b7bff', tip: '#ffffff', alpha: 1 },
   ghost: { id: 'ghost', name: 'Призрак', price: 55, body: '#000000', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ff2233', bell: '#2b7bff', tip: '#ffffff', alpha: 0.5 }
 };
+
+// Предметы магазина: расходуются по одному каждого вида на игру
+const ITEMS = {
+  extra_life: { id: 'extra_life', name: 'Запасное сердце', desc: '+1 жизнь на 1 игру: старт с 4 жизнями вместо 3', price: 20 },
+  shield:     { id: 'shield',     name: 'Щит',             desc: 'Первое касание пилы не отнимает жизнь', price: 15 },
+  magnet:     { id: 'magnet',     name: 'Магнит',          desc: 'Рыбки рядом сами летят к коту', price: 25 }
+};
+const ITEM_ORDER = ['extra_life', 'shield', 'magnet'];
 
 /* ==================== 2. DOM И ХОЛСТ ==================== */
 const container = document.getElementById('game');
@@ -187,6 +263,18 @@ const muteBtn = document.getElementById('muteBtn');
 const playBtn = document.getElementById('playBtn');
 const retryBtn = document.getElementById('retryBtn');
 const menuBtn = document.getElementById('menuBtn');
+const pauseEl = document.getElementById('pause');
+const pauseBtn = document.getElementById('pauseBtn');
+const resumeBtn = document.getElementById('resumeBtn');
+const pauseMenuBtn = document.getElementById('pauseMenuBtn');
+const pauseInfoEl = document.getElementById('pauseInfo');
+const tabPlay = document.getElementById('tabPlay');
+const tabShop = document.getElementById('tabShop');
+const viewPlay = document.getElementById('viewPlay');
+const viewShop = document.getElementById('viewShop');
+const itemsEl = document.getElementById('items');
+const equippedEl = document.getElementById('equipped');
+const fishBalShopEl = document.getElementById('fishBalShop');
 
 let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
 
@@ -229,7 +317,7 @@ function Y(wy) { return H / 2 - (wy - (camBottom + viewH / 2)) * S; }
 
 /* ==================== 3. ПРОФИЛЬ (localStorage) ==================== */
 const STORE_KEY = 'kotklubok_v1';
-let profile = { best: 0, fish: 0, skin: 'black', owned: ['black'], muted: false };
+let profile = { best: 0, fish: 0, skin: 'black', owned: ['black'], muted: false, items: { extra_life: 0, shield: 0, magnet: 0 } };
 
 function loadProfile() {
   try {
@@ -243,6 +331,13 @@ function loadProfile() {
     if (profile.owned.indexOf('black') < 0) profile.owned.unshift('black');
     profile.skin = (typeof d.skin === 'string' && profile.owned.indexOf(d.skin) >= 0) ? d.skin : 'black';
     profile.muted = !!d.muted;
+    profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+    if (d.items && typeof d.items === 'object') {
+      for (let i = 0; i < ITEM_ORDER.length; i++) {
+        const k = ITEM_ORDER[i];
+        profile.items[k] = Math.max(0, Math.floor(Number(d.items[k]) || 0));
+      }
+    }
   } catch (e) { /* хранилище недоступно — играем без сохранения */ }
 }
 function saveProfile() {
@@ -336,6 +431,9 @@ function sfxPick() { seq8('triangle', [659, 988], 0.06, 0.09); }
 // отказ (не хватает рыбок)
 function sfxDeny() { tone8('square', 140, 100, 0.13, 0.06, 0); }
 
+// щит поглотил удар пилы
+function sfxShield() { seq8('triangle', [988, 1319, 988], 0.055, 0.08); }
+
 function applyMuteUI() {
   muteBtn.textContent = profile.muted ? 'Звук: выкл' : 'Звук: вкл';
   muteBtn.classList.toggle('off', profile.muted);
@@ -356,6 +454,9 @@ let runTime = 0;
 let score = 0;
 let bestY = 1;
 let lives = START_LIVES;
+let maxLives = START_LIVES; // максимум жизней в текущей игре: 3 или 4 (с «Запасным сердцем»)
+let runShield = false;      // щит из магазина активен в этой игре
+let runMagnet = false;      // магнит из магазина активен в этой игре
 let invuln = 0;
 let flashT = 0;
 let genY = 5.4;
@@ -811,8 +912,16 @@ function checkSawCollision() {
       cat.vx = nx * SAW_KNOCK_X;
       cat.vy = SAW_KNOCK_Y;
       cat.wobble = 0.3; cat.wobbleV = 0; cat.wobbleAngle = Math.PI / 2;
-      spawnBurst(cat.x, cat.y, 14, 'r', nx * 2, -1.5);
-      loseLifeFromSaw();
+      if (runShield) {
+        // Щит из магазина поглощает удар: жизнь не теряем
+        runShield = false;
+        invuln = 0.9;
+        spawnBurst(cat.x, cat.y, 14, 'b', nx * 2, -1.5);
+        sfxShield();
+      } else {
+        spawnBurst(cat.x, cat.y, 14, 'r', nx * 2, -1.5);
+        loseLifeFromSaw();
+      }
       break;
     }
   }
@@ -868,7 +977,7 @@ function checkPickups() {
     if (dx * dx + dy * dy < 2.62) { // радиус ~1.62
       h.taken = true;
       const before = lives;
-      if (lives < MAX_LIVES) lives++;
+      if (lives < maxLives) lives++;
       if (lives === before) profile.fish += 5; // если жизни полны — +5 рыбок
       saveProfile();
       updateBalanceUI();
@@ -899,6 +1008,18 @@ function updateEntities(dt) {
     if (!f.alive) continue;
     f.x = f.baseX + Math.sin(gameTime * 1.25 + f.phase) * 0.22;
     f.y = f.baseY + Math.sin(gameTime * 1.7 + f.phase * 1.37) * 0.08;
+    // Магнит из магазина: рыбки рядом сами летят к коту
+    if (runMagnet && state === 'playing') {
+      const mdx = cat.x - f.x, mdy = cat.y - f.y;
+      const md2 = mdx * mdx + mdy * mdy;
+      if (md2 < 14.44 && md2 > 0.0001) { // радиус 3.8
+        const md = Math.sqrt(md2);
+        const stp = Math.min(md, 6.5 * dt);
+        const ux = mdx / md, uy = mdy / md;
+        f.baseX += ux * stp; f.baseY += uy * stp;
+        f.x += ux * stp; f.y += uy * stp;
+      }
+    }
   }
 
   // Пилы
@@ -958,6 +1079,7 @@ function cullAndPrune(dt) {
 }
 
 function fixedUpdate(dt) {
+  if (state === 'paused') return; // на паузе мир и таймеры заморожены
   gameTime += dt;
 
   if (state === 'gameover') {
@@ -1006,6 +1128,7 @@ function ptr(e) {
 
 canvas.addEventListener('pointerdown', function (e) {
   if (state !== 'playing') return;
+  if (e.target && e.target.closest && e.target.closest('button')) return;
   if (swipe.active) return;
   initAudio();
   const p = ptr(e);
@@ -1045,6 +1168,10 @@ canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
 window.addEventListener('keydown', function (e) {
   const k = e.code;
+  if (k === 'Escape' || k === 'KeyP') {
+    if (state === 'playing') { e.preventDefault(); pauseGame(); return; }
+    if (state === 'paused') { e.preventDefault(); resumeGame(); return; }
+  }
   if (state === 'menu' && (k === 'Enter' || k === 'Space')) {
     e.preventDefault();
     startGame();
@@ -1072,6 +1199,9 @@ window.addEventListener('keydown', function (e) {
 window.addEventListener('pointerdown', function () { initAudio(); }, { passive: true });
 window.addEventListener('keydown', function () { initAudio(); }, { passive: true });
 document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden && state === 'playing') pauseGame();
+});
 
 /* ==================== 10. ОТРИСОВКА ==================== */
 const STARS = [];
@@ -1721,6 +1851,40 @@ function drawSkinPreview(cv, id) {
   g.restore();
 }
 
+/* ---------- ЭФФЕКТЫ АКТИВНЫХ ПРЕДМЕТОВ ---------- */
+function drawRunEffects() {
+  if (state !== 'playing' && state !== 'paused') return;
+  const cx = X(cat.x), cy = Y(cat.y);
+  if (runShield) {
+    // Голубое кольцо щита вокруг кота
+    ctx.save();
+    ctx.strokeStyle = COL.blue;
+    ctx.lineWidth = Math.max(2, 0.07 * S);
+    ctx.globalAlpha = 0.85 + 0.15 * Math.sin(gameTime * 6);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.34 * S, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = Math.max(1, 0.025 * S);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.5 * S, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (runMagnet) {
+    // Пунктирное кольцо притяжения рыбок
+    ctx.save();
+    ctx.strokeStyle = COL.blue;
+    ctx.lineWidth = Math.max(1.5, 0.035 * S);
+    ctx.setLineDash([0.16 * S, 0.22 * S]);
+    ctx.globalAlpha = 0.3 + 0.12 * Math.sin(gameTime * 3);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 3.8 * S, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 /* ---------- ПРИЦЕЛ СВАЙПА ---------- */
 function drawSwipeAim() {
   if (!swipe.active || state !== 'playing') return;
@@ -1798,12 +1962,33 @@ function drawHUD() {
   ctx.fillStyle = COL.white;
   ctx.fillText(fishText, bx + iw + 6, 14);
 
-  // Жизни (сердечки справа, спрайтом)
+  // Жизни (сердечки справа, спрайтом): заполненные — белые, потерянные — гашёные
   const hs = Math.max(12, Math.min(16, W * 0.034));
   let hx = W - 22 - hs;
-  for (let i = 0; i < lives; i++) {
+  for (let i = 0; i < maxLives; i++) {
+    const on = i < lives;
+    ctx.save();
+    ctx.globalAlpha = on ? 1 : 0.26;
     drawHeartSprite(hx, 14 + scoreFont * 0.45, hs * 1.25);
+    ctx.restore();
     hx -= hs * 1.65;
+  }
+  // Значок щита под жизнями, если активен
+  if (runShield) {
+    ctx.save();
+    ctx.translate(hx + hs * 0.35, 14 + scoreFont * 0.45);
+    const sc = hs * 0.07;
+    ctx.scale(sc, sc);
+    ctx.beginPath();
+    ctx.moveTo(0, -0.95);
+    ctx.quadraticCurveTo(0.5, -0.65, 0.85, -0.7);
+    ctx.quadraticCurveTo(0.95, 0.25, 0, 1.0);
+    ctx.quadraticCurveTo(-0.95, 0.25, -0.85, -0.7);
+    ctx.quadraticCurveTo(-0.5, -0.65, 0, -0.95);
+    ctx.closePath();
+    ctx.fillStyle = COL.blue; ctx.fill();
+    ctx.strokeStyle = COL.white; ctx.lineWidth = 0.16; ctx.lineJoin = 'round'; ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -1821,16 +2006,159 @@ function render() {
   drawSaws();
   drawParticles();
   drawCatFigure();
+  drawRunEffects();
   drawSwipeAim();
   drawEdgeWarnings();
   drawFlash();
-  if (state === 'playing') drawHUD();
+  if (state === 'playing' || state === 'paused') drawHUD();
 }
 
 /* ==================== 11. ИНТЕРФЕЙС (МЕНЮ, СКИНЫ, GAME OVER) ==================== */
 function updateBalanceUI() {
-  fishBalEl.textContent = String(profile.fish);
+  const v = String(profile.fish);
+  fishBalEl.textContent = v;
+  if (fishBalShopEl) fishBalShopEl.textContent = v;
 }
+
+/* ---------- ВКЛАДКИ МЕНЮ, МАГАЗИН, ПРЕДМЕТЫ ---------- */
+function showTab(name) {
+  const shop = name === 'shop';
+  tabPlay.classList.toggle('active', !shop);
+  tabShop.classList.toggle('active', shop);
+  viewPlay.classList.toggle('hidden', shop);
+  viewShop.classList.toggle('hidden', !shop);
+}
+
+function updateMenuUI() {
+  updateBalanceUI();
+  renderSkinsUI();
+  renderItemsUI();
+  renderEquippedInfo();
+}
+
+function renderEquippedInfo() {
+  if (!equippedEl) return;
+  const parts = [];
+  for (let i = 0; i < ITEM_ORDER.length; i++) {
+    const id = ITEM_ORDER[i];
+    const n = (profile.items && profile.items[id]) || 0;
+    if (n > 0) parts.push(ITEMS[id].name + ' ×' + n);
+  }
+  if (parts.length) {
+    equippedEl.textContent = 'На следующую игру: ' + parts.join(', ');
+    equippedEl.classList.add('has');
+  } else {
+    equippedEl.textContent = 'Предметы на игру покупаются в магазине';
+    equippedEl.classList.remove('has');
+  }
+}
+
+// Иконки предметов рисуются на маленьких канвасах
+function drawItemIcon(cv, id) {
+  const g = cv.getContext('2d');
+  const size = cv.width;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, size, size);
+  g.fillStyle = COL.black;
+  g.fillRect(0, 0, size, size);
+  g.save();
+  g.translate(size / 2, size / 2);
+  if (id === 'extra_life') {
+    g.scale(size * 0.34, size * 0.34);
+    g.translate(0, 0.12);
+    heartPath(g);
+    g.fillStyle = COL.white; g.fill();
+    g.strokeStyle = COL.blue; g.lineWidth = 0.18; g.lineJoin = 'round'; g.stroke();
+  } else if (id === 'shield') {
+    g.scale(size * 0.3, size * 0.3);
+    g.beginPath();
+    g.moveTo(0, -0.95);
+    g.quadraticCurveTo(0.5, -0.65, 0.85, -0.7);
+    g.quadraticCurveTo(0.95, 0.25, 0, 1.0);
+    g.quadraticCurveTo(-0.95, 0.25, -0.85, -0.7);
+    g.quadraticCurveTo(-0.5, -0.65, 0, -0.95);
+    g.closePath();
+    g.fillStyle = COL.blue; g.fill();
+    g.strokeStyle = COL.white; g.lineWidth = 0.16; g.lineJoin = 'round'; g.stroke();
+    g.strokeStyle = COL.white; g.lineWidth = 0.12; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(-0.35, -0.42); g.lineTo(-0.35, 0.1); g.stroke();
+  } else if (id === 'magnet') {
+    g.scale(size * 0.3, size * 0.3);
+    g.lineCap = 'butt';
+    g.strokeStyle = COL.blue; g.lineWidth = 0.42;
+    g.beginPath(); g.arc(0, -0.05, 0.55, Math.PI, 0); g.stroke();
+    g.beginPath(); g.moveTo(-0.55, -0.05); g.lineTo(-0.55, 0.65); g.stroke();
+    g.beginPath(); g.moveTo(0.55, -0.05); g.lineTo(0.55, 0.65); g.stroke();
+    g.fillStyle = COL.white;
+    g.fillRect(-0.76, 0.45, 0.42, 0.22);
+    g.fillRect(0.34, 0.45, 0.42, 0.22);
+  }
+  g.restore();
+  g.strokeStyle = 'rgba(255,255,255,0.25)';
+  g.lineWidth = 1.5;
+  g.strokeRect(1, 1, size - 2, size - 2);
+}
+
+function renderItemsUI() {
+  if (!itemsEl) return;
+  if (!profile.items) profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+  itemsEl.innerHTML = '';
+  for (let i = 0; i < ITEM_ORDER.length; i++) {
+    const id = ITEM_ORDER[i];
+    const it = ITEMS[id];
+    const have = profile.items[id] || 0;
+    const can = profile.fish >= it.price;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'item-card' + (can ? '' : ' poor') + (have > 0 ? ' owned' : '');
+    const cv = document.createElement('canvas');
+    cv.width = 104; cv.height = 104;
+    drawItemIcon(cv, id);
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    const nm = document.createElement('span');
+    nm.className = 'item-name'; nm.textContent = it.name;
+    const ds = document.createElement('span');
+    ds.className = 'item-desc'; ds.textContent = it.desc;
+    info.appendChild(nm);
+    info.appendChild(ds);
+    if (have > 0) {
+      const hv = document.createElement('span');
+      hv.className = 'item-have';
+      hv.textContent = 'В запасе: ' + have;
+      info.appendChild(hv);
+    }
+    const pr = document.createElement('span');
+    pr.className = 'item-price';
+    pr.textContent = it.price + ' рыб';
+    btn.appendChild(cv);
+    btn.appendChild(info);
+    btn.appendChild(pr);
+    (function (itemId) {
+      btn.addEventListener('click', function () { onItemClick(itemId); });
+    })(id);
+    itemsEl.appendChild(btn);
+  }
+}
+
+function onItemClick(id) {
+  initAudio();
+  const it = ITEMS[id];
+  if (!it) return;
+  if (!profile.items) profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+  if (profile.fish >= it.price) {
+    profile.fish -= it.price;
+    profile.items[id] = (profile.items[id] || 0) + 1;
+    saveProfile();
+    sfxHeart();
+  } else {
+    sfxDeny();
+  }
+  updateMenuUI();
+}
+
+tabPlay.addEventListener('click', function () { initAudio(); sfxPick(); showTab('play'); });
+tabShop.addEventListener('click', function () { initAudio(); sfxPick(); showTab('shop'); updateMenuUI(); });
 
 function renderSkinsUI() {
   skinsEl.innerHTML = '';
@@ -1884,8 +2212,7 @@ function onSkinClick(id) {
   } else {
     sfxDeny();
   }
-  updateBalanceUI();
-  renderSkinsUI();
+  updateMenuUI();
 }
 
 function startGame() {
@@ -1893,8 +2220,19 @@ function startGame() {
   if (document.activeElement && document.activeElement.blur) {
     try { document.activeElement.blur(); } catch (e) { /* ignore */ }
   }
+  if (!profile.items) profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+  // Предметы из магазина: по одному каждого вида тратится на игру
+  runShield = false;
+  runMagnet = false;
+  let extraLife = false;
+  if ((profile.items.shield || 0) > 0) { profile.items.shield--; runShield = true; }
+  if ((profile.items.magnet || 0) > 0) { profile.items.magnet--; runMagnet = true; }
+  if ((profile.items.extra_life || 0) > 0) { profile.items.extra_life--; extraLife = true; }
+  saveProfile();
+  // Жизни: максимум 3, а с «Запасным сердцем» — 4, но только на эту игру
+  maxLives = START_LIVES + (extraLife ? 1 : 0);
+  lives = maxLives;
   state = 'playing';
-  lives = START_LIVES;
   runTime = 0;
   score = 0;
   bestY = 1;
@@ -1903,25 +2241,33 @@ function startGame() {
   swipe.active = false;
   swipe.id = null;
   cullT = 0;
+  acc = 0;
   resetWorld();
   resetCat();
   menuEl.classList.add('hidden');
   goEl.classList.add('hidden');
+  pauseEl.classList.add('hidden');
+  pauseBtn.classList.remove('hidden');
 }
 
 function goToMenu() {
   state = 'menu';
   lives = START_LIVES;
+  maxLives = START_LIVES;
+  runShield = false;
+  runMagnet = false;
   invuln = 0;
   flashT = 0;
   swipe.active = false;
   swipe.id = null;
   goEl.classList.add('hidden');
+  pauseEl.classList.add('hidden');
+  pauseBtn.classList.add('hidden');
   menuEl.classList.remove('hidden');
   resetWorld();
   resetCat();
-  updateBalanceUI();
-  renderSkinsUI();
+  showTab('play');
+  updateMenuUI();
 }
 
 function gameOver() {
@@ -1937,8 +2283,41 @@ function gameOver() {
   goBestEl.textContent = String(profile.best);
   newBestEl.classList.toggle('hidden', !isBest);
   goEl.classList.remove('hidden');
+  pauseEl.classList.add('hidden');
+  pauseBtn.classList.add('hidden');
   updateBalanceUI();
 }
+
+/* ---------- ПАУЗА ---------- */
+function pauseGame() {
+  if (state !== 'playing') return;
+  state = 'paused';
+  swipe.active = false;
+  swipe.id = null;
+  if (pauseInfoEl) {
+    const parts = [];
+    parts.push('Высота: ' + score + ' м');
+    parts.push('Жизни: ' + lives + ' / ' + maxLives);
+    if (runShield) parts.push('Щит активен');
+    if (runMagnet) parts.push('Магнит активен');
+    pauseInfoEl.innerHTML = parts.join('<br>');
+  }
+  pauseEl.classList.remove('hidden');
+}
+
+function resumeGame() {
+  if (state !== 'paused') return;
+  state = 'playing';
+  acc = 0;
+  pauseEl.classList.add('hidden');
+}
+
+pauseBtn.addEventListener('click', function () {
+  if (state === 'playing') pauseGame();
+  else if (state === 'paused') resumeGame();
+});
+resumeBtn.addEventListener('click', function () { initAudio(); resumeGame(); });
+pauseMenuBtn.addEventListener('click', function () { goToMenu(); });
 
 playBtn.addEventListener('click', function () { startGame(); });
 retryBtn.addEventListener('click', function () { startGame(); });
@@ -1955,7 +2334,7 @@ function frame(now) {
   lastT = now;
   if (dt < 0) dt = 0;
   if (dt > 0.1) dt = 0.1;
-  acc += dt;
+  if (state !== 'paused') acc += dt; // на паузе не накапливаем время
   let guard = 0;
   while (acc >= STEP && guard < 14) {
     fixedUpdate(STEP);
@@ -1971,8 +2350,8 @@ loadProfile();
 buildSprites();
 resize();
 applyMuteUI();
-updateBalanceUI();
-renderSkinsUI();
+showTab('play');
+updateMenuUI();
 resetWorld();
 resetCat();
 requestAnimationFrame(frame);
