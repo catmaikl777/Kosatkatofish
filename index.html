@@ -516,8 +516,20 @@ if (isStandaloneMode()) document.documentElement.classList.add('standalone');
 const MAX_CANVAS_PIXELS = 5500000;
 
 // Заранее нарисованные спрайты
-let hudGrad = null;
-let fishSpr = null, heartSpr = null, sawSpr = null, glowSpr = null;
+let hudGrad = null, vignetteGrad = null;
+let fishSpr = null, heartSpr = null, sawSpr = null, glowSpr = null, blueGlowSpr = null;
+let rcatX = 0, rcatY = 1.02; // сглаженные координаты кота для отрисовки
+// Отклик: мёртвая зона свайпа, буфер импульса, «coyote time», тряска экрана, волны и интерполяция кадра
+const SWIPE_DEAD = 9;
+const COYOTE_TIME = 0.07;
+const IMPULSE_BUFFER = 0.1;
+// Позиция камеры и кота в предыдущем физическом шаге — для плавной отрисовки между шагами
+let camPrev = 0;
+let catPrevX = 0, catPrevY = 0;
+// Анимация появления платформ: сколько секунд плита всплывает из-под низа экрана
+const POP_TIME = 0.4;
+const POP_START = 0.6;
+const MAX_PARTICLES = 280;
 
 function readSafeArea() {
   const probe = document.getElementById('safeProbe');
@@ -534,7 +546,7 @@ function resize() {
   const r = container.getBoundingClientRect();
   W = Math.max(200, r.width);
   H = Math.max(200, r.height);
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  let dpr = Math.min(window.devicePixelRatio || 1, 3);
   if (W * H * dpr * dpr > MAX_CANVAS_PIXELS) dpr = Math.sqrt(MAX_CANVAS_PIXELS / (W * H));
   DPR = Math.max(0.75, dpr);
   canvas.width = Math.round(W * DPR);
@@ -548,6 +560,11 @@ function resize() {
   hudGrad = ctx.createLinearGradient(0, 0, 0, SAFE.top + 92);
   hudGrad.addColorStop(0, 'rgba(0,0,0,0.88)');
   hudGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  // Виньетка по краям — создаётся один раз при resize (не в кадре), мягкая и только у самых углов
+  const vr = Math.sqrt(W * W + H * H) * 0.62;
+  vignetteGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.56, W / 2, H / 2, vr);
+  vignetteGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  vignetteGrad.addColorStop(1, 'rgba(0,0,0,0.3)');
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
@@ -566,7 +583,7 @@ function X(wx) { return W / 2 + wx * S; }
 // Центр игрового поля смещён под безопасную зону: кот и камера не прячутся под вырезом/«шапкой» iPhone
 function Y(wy) {
   const shift = (SAFE.top - SAFE.bottom) / 2;
-  return H / 2 + shift - (wy - (camBottom + viewH / 2)) * S;
+  return H / 2 + shift - (wy - (viewCam + viewH / 2)) * S;
 }
 
 /* ==================== 3. ПРОФИЛЬ (localStorage) ==================== */
@@ -794,6 +811,16 @@ muteBtn.addEventListener('click', function () {
 /* ==================== 5. СОСТОЯНИЕ ИГРЫ ==================== */
 let state = 'menu'; // 'menu' | 'playing' | 'gameover'
 let camBottom = 0; // нижний край камеры в мировых координатах (камера следует за котом)
+let viewCam = 0;   // интерполированная камера для отрисовки (между физическими шагами)
+let shakeT = 0, shakeDur = 0.2, shakeMag = 0;      // тряска экрана при ударах
+let edgeFlashT = 0, edgeFlashKind = 0;             // вспышка по краям при подборе бонуса
+let comboPopT = 0, comboPopMul = 2;                // плавное появление надписи «Комбо ×N»
+let sawSparkT = 0, liftDustT = 0;                  // таймеры искр пил и пыли лифтов
+let coyoteT = 0;                                   // время после схода с платформы (coyote time)
+let impulseBuf = 0;                                // буфер импульса (секунды до применения)
+let bufWx = 0, bufWy = 0, bufPower = 0;
+let trailT = 0, trailAcc = 0;                      // след движения при быстрых импульсах
+const waves = [];                                  // расширяющиеся кольца (бонусы, испытания, удар)
 let gameTime = 0;
 let runTime = 0;
 let score = 0;
@@ -838,6 +865,10 @@ const cat = {
   lookX: 0, lookY: 0, lookTargetX: 0, lookTargetY: 0,
   earFold: 0, blinkT: 0, nextBlink: 2.5, onGround: true,
   bounceBoost: 0,
+  squeeze: 0,       // прищур глаз при быстром полёте
+  airT: 0,          // время с последнего приземления (для пыли)
+  dustT: 0,
+  born: 0,          // для анимации всплытия в мире
   tail: []
 };
 
@@ -853,6 +884,12 @@ function resetCat() {
   cat.earFold = 0; cat.blinkT = 0; cat.nextBlink = 2 + Math.random() * 2;
   cat.onGround = true;
   cat.bounceBoost = 0;
+  cat.squeeze = 0; cat.airT = 0; cat.dustT = 0;
+  camPrev = camBottom; viewCam = camBottom;
+  catPrevX = cat.x; catPrevY = cat.y;
+  coyoteT = 0; impulseBuf = 0; bufPower = 0;
+  trailT = 0; trailAcc = 0; shakeT = 0; shakeMag = 0; edgeFlashT = 0; comboPopT = 0;
+  waves.length = 0;
   initTail();
 }
 
@@ -867,7 +904,9 @@ function resetWorld() {
   bonuses = [];
   trial = { active: false, done: false, failed: false, announced: false, rowsLeft: 0, rowIdx: 0, startY: 0, endY: 0, index: 0, nextY: 100 };
   banner = { text: '', sub: '', t: 0 };
+  waves.length = 0;
   camBottom = 1.4 - viewH / 2;
+  camPrev = camBottom; viewCam = camBottom;
   genY = 5.4;
   rowsSinceHeart = 0;
   rowsSinceBonus = 0;
@@ -1108,6 +1147,7 @@ function genRow(y) {
       p.spikes = true;
     }
   }
+  p.born = 0; // для анимации всплытия, когда плита появится в кадре
   platforms.push(p);
 
   // --- опасности в промежутке до следующей платформы: пила, лазер, вертикальный лазер ---
@@ -1197,7 +1237,7 @@ function genRow(y) {
     hearts.push({
       x: (Math.random() * 2 - 1) * 3.0,
       y: y + dy * 0.42,
-      phase: Math.random() * TAU, taken: false
+      phase: Math.random() * TAU, taken: false, born: 0
     });
   }
 }
@@ -1305,7 +1345,7 @@ function spawnBurst(x, y, n, kind, bx, by) {
       kind: kind || 'w'
     });
   }
-  if (particles.length > 240) particles.splice(0, particles.length - 240);
+  if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
 }
 
 function bounceFx(impact, nx, ny) {
@@ -1318,10 +1358,44 @@ function bounceFx(impact, nx, ny) {
       lastHitSoundT = gameTime;
       sfxHit(impact);
     }
-    if (impact > 6) {
-      spawnBurst(cat.x - nx * 0.8, cat.y - ny * 0.8, Math.min(8, Math.floor(impact * 0.5)), 'w', -nx * 2, -ny * 2);
+    // Пыль при приземлении (даже мягком) и тряска при жёстком ударе
+    if (impact > 2.2) {
+      const cnt = Math.min(10, Math.max(2, Math.floor(impact * 0.5)));
+      spawnBurst(cat.x - nx * 0.8, cat.y - ny * 0.8, cnt, 'w', -nx * 1.6, -ny * 1.6 + 0.4);
+      if (impact > 7) triggerShake(Math.min(3.5, (impact - 7) * 0.3 + 1.2));
     }
   }
+}
+
+// Точка следа движения (частица-полоска, вытянутая по направлению полёта)
+function addTrailPoint(wx, wy, power) {
+  const cnt = 2 + Math.floor(power * 3);
+  for (let i = 0; i < cnt; i++) {
+    const spread = (Math.random() * 2 - 1) * 0.35;
+    const px = cat.x - wx * 0.9 + (-wy) * spread;
+    const py = cat.y - wy * 0.9 + (wx) * spread;
+    particles.push({
+      x: px, y: py,
+      vx: -wx * (2 + Math.random() * 2), vy: -wy * (2 + Math.random() * 2),
+      life: 0, maxLife: 0.16 + Math.random() * 0.1,
+      size: 0.06 + Math.random() * 0.05, kind: i === 0 ? 'b' : 'w'
+    });
+  }
+}
+
+function triggerShake(mag, dur) {
+  shakeMag = Math.max(shakeMag, mag);
+  shakeDur = dur || 0.22;
+  shakeT = Math.max(shakeT, shakeDur);
+}
+
+function addWave(x, y, maxR, color, dur, width) {
+  if (waves.length > 12) waves.shift();
+  waves.push({ x: x, y: y, maxR: maxR, color: color || COL.white, t: 0, dur: dur || 0.55, width: width || 0.09 });
+}
+
+function vibrate(ms) {
+  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* ignore */ }
 }
 
 function collidePlatform(p) {
@@ -1392,6 +1466,8 @@ function collidePlatform(p) {
 
   if (topHit) {
     cat.onGround = true;
+    cat.airT = 0;
+    coyoteT = COYOTE_TIME;
     if (impact < 2.4) vnNew = 0; // мягкое касание — гасим отскок, кот лежит устойчиво
   }
   cat.vx = nx * vnNew + tx * vtNew;
@@ -1459,6 +1535,13 @@ function simulateCat(dt) {
   if (cat.x < minX) { cat.x = minX; if (cat.vx < 0) cat.vx = 0; }
   if (cat.x > maxX) { cat.x = maxX; if (cat.vx > 0) cat.vx = 0; }
 
+  // Приземление: счётчик полёта и «coyote time» (короткое окно после схода с платформы)
+  if (cat.onGround) { cat.airT = 0; coyoteT = COYOTE_TIME; }
+  else {
+    cat.airT += dt;
+    if (coyoteT > 0) coyoteT = Math.max(0, coyoteT - dt);
+  }
+
   // Пружинная деформация (squash & stretch): воббл затухает как пружина
   cat.wobbleV += (-170 * cat.wobble - 13 * cat.wobbleV) * dt;
   cat.wobble += cat.wobbleV * dt;
@@ -1475,6 +1558,9 @@ function simulateCat(dt) {
   const speedNow = Math.hypot(cat.vx, cat.vy);
   const foldT = Math.max(0, Math.min(1, (speedNow - 6) / 14));
   cat.earFold += (foldT - cat.earFold) * (1 - Math.exp(-9 * dt));
+  // Прищур глаз при быстром полёте
+  const sqT = Math.max(0, Math.min(1, (speedNow - 9) / 12));
+  cat.squeeze += (sqT - cat.squeeze) * (1 - Math.exp(-9 * dt));
 
   // Моргание
   cat.nextBlink -= dt;
@@ -1488,9 +1574,18 @@ function simulateCat(dt) {
   updateTail(dt);
 }
 
+// Единая точка входа для свайпов и клавиатуры: импульс применяется сразу, когда игра принимает ввод
+function queueImpulse(wx, wy, power) {
+  if (state !== 'playing') return;
+  applyImpulse(wx, wy, power);
+}
+
 function applyImpulse(wx, wy, power) {
   if (state !== 'playing') return;
   power = Math.max(0.15, Math.min(1, power));
+  // След движения: длинный вытянутый штрих позади кота в сторону импульса
+  trailT = 0.22; trailAcc = 0;
+  addTrailPoint(wx, wy, power);
 
   if (wy < -0.15) {
     // Свайп вниз: гасим скорость и слегка прибиваем кота вниз
@@ -1519,6 +1614,11 @@ function applyImpulse(wx, wy, power) {
   cat.lookTargetX = wx;
   cat.lookTargetY = -wy;
 
+  // Coyote time: только что оторвались от платформы — маленький «толчок» пыли под лапами
+  if (coyoteT > 0 && !cat.onGround && wy >= -0.15) {
+    spawnBurst(cat.x, cat.y - 0.85, 4, 'w', -wx * 1.2, -1.2);
+  }
+
   sfxJump(power);
 }
 
@@ -1526,7 +1626,8 @@ function updateCamera(dt) {
   // Камера не ползёт сама: она плавно следует за котом, чуть заглядывая вперёд
   const look = Math.max(-1.6, Math.min(2.2, cat.vy * 0.14)) + 0.4;
   const targetBottom = cat.y + look - viewH * 0.5;
-  const k = 1 - Math.exp(-4.5 * dt);
+  // Отзывчивая пружина камеры (без изменения гравитации и скоростей)
+  const k = 1 - Math.exp(-6.5 * dt);
   const next = camBottom + (targetBottom - camBottom) * k;
   if (next > camBottom) camBottom = next; // поднимается только вслед за котом
 
@@ -1538,6 +1639,9 @@ function updateCamera(dt) {
 function loseLifeCore() {
   sfxDamage();
   flashT = 0.35;
+  triggerShake(9, 0.32);
+  vibrate(40);
+  addWave(cat.x, cat.y, 3.4, COL.red, 0.45);
   lives--;
   invuln = INVULN_TIME;
   if (lives <= 0) gameOver();
@@ -1570,6 +1674,8 @@ function hitHazard(nx) {
     // Щит из магазина поглощает удар: жизнь не теряем
     runShield = false;
     invuln = 0.9;
+    triggerShake(4, 0.2);
+    addWave(cat.x, cat.y, 3.0, COL.blue, 0.5);
     spawnBurst(cat.x, cat.y, 14, 'b', nx * 2, -1.5);
     sfxShield();
   } else {
@@ -1635,6 +1741,8 @@ function respawnAfterFall() {
   cat.x = nx; cat.y = ny;
   cat.vx = 0; cat.vy = 4.5;
   cat.wobble = 0.22; cat.wobbleV = 0; cat.wobbleAngle = Math.PI / 2;
+  // Телепорт при респавне: сбрасываем интерполяцию, чтобы кот не «проезжал» через всю шахту
+  catPrevX = cat.x; catPrevY = cat.y; camPrev = camBottom;
   initTail();
   sfxJump(0.4);
 }
@@ -1655,6 +1763,8 @@ function fallDeath() {
   }
   sfxDamage();
   flashT = 0.35;
+  triggerShake(7, 0.28);
+  vibrate(35);
   lives--;
   if (lives <= 0) { gameOver(); return; }
   invuln = INVULN_TIME;
@@ -1670,6 +1780,8 @@ function checkPickups() {
       f.alive = false;
       combo++;
       if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
+      // Плавное появление надписи «Комбо ×N» при переходе на новый множитель
+      if (combo >= 5 && combo % 5 === 0) { comboPopT = 0.7; comboPopMul = Math.min(3, 1 + Math.floor(combo / 5)); }
       // Комбо: серия без урона даёт множитель, бонус ×2 и улучшение «+5% рыбок» добавляют ещё
       let gain = Math.min(3, 1 + Math.floor(combo / 5));
       if (x2T > 0) gain *= 2;
@@ -1738,12 +1850,23 @@ function applyBonus(b) {
     sfxBonus();
     showToast('Рыбки ×2 на 10 сек');
   }
+  // Вспышка по краям экрана, кольцо-волна и лёгкая тряска
+  edgeFlashT = 0.45; edgeFlashKind = b.type === 'rocket' ? 1 : 0;
+  addWave(b.x, b.y, 3.6, b.type === 'rocket' ? COL.red : (b.type === 'x2' ? COL.blue : COL.white), 0.55);
+  triggerShake(2.5, 0.18);
+  vibrate(15);
   spawnBurst(b.x, b.y, 12, 'b', 0, 0);
   spawnBurst(b.x, b.y, 6, 'w', 0, 0);
 }
 
 /* ==================== 8. ОБНОВЛЕНИЕ МИРА ==================== */
 function updateParticles(dt) {
+  // Кольца-волны живут по своему таймеру
+  for (let i = waves.length - 1; i >= 0; i--) {
+    const wv = waves[i];
+    wv.t += dt;
+    if (wv.t >= wv.dur) waves.splice(i, 1);
+  }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life += dt;
@@ -1757,9 +1880,18 @@ function updateParticles(dt) {
 
 function updateEntities(dt) {
   // Платформы: движение по горизонтали и разрушение хрупких
+  const camTopNow = camBottom + viewH;
   for (let i = 0; i < platforms.length; i++) {
     const p = platforms[i];
     if (p.dead) continue;
+    // Плавное всплытие новых плит, когда они входят в кадр сверху
+    if (p.born !== undefined && p.born < 1) {
+      if (p.born === 0 && !p.floor) {
+        if (p.y < camTopNow + POP_START) p.born = 0.0001;
+      } else {
+        p.born = Math.min(1, p.born + dt / POP_TIME);
+      }
+    }
     if (p.kind === 'move') {
       const nx = p.baseX + Math.sin(gameTime * p.freq + p.phase) * p.amp - p.w / 2;
       p.dx = nx - p.x;
@@ -1787,6 +1919,45 @@ function updateEntities(dt) {
       }
     }
   }
+  // Пыль под быстро движущимися лифтами и прессами
+  if (state === 'playing' && gameTime - liftDustT > 0.06) {
+    liftDustT = gameTime;
+    for (let i = 0; i < platforms.length; i++) {
+      const p = platforms[i];
+      if (p.dead || (p.kind !== 'lift' && p.kind !== 'press')) continue;
+      if (Math.abs(p.dy) < 0.02) continue;
+      if (p.y + 1 < camBottom || p.y - 1 > camTopNow) continue;
+      particles.push({
+        x: p.x + 0.2 + Math.random() * (p.w - 0.4),
+        y: p.y - p.h - 0.15,
+        vx: (Math.random() * 2 - 1) * 0.6,
+        vy: p.dy > 0 ? -1.2 : -0.5,
+        life: 0, maxLife: 0.3 + Math.random() * 0.2,
+        size: 0.06 + Math.random() * 0.05, kind: 'w'
+      });
+    }
+  }
+  // Искры у движущихся пил (короткие, для живости)
+  if (state === 'playing' && gameTime - sawSparkT > 0.09) {
+    sawSparkT = gameTime;
+    const n = Math.min(saws.length, 14);
+    for (let i = 0; i < saws.length; i++) {
+      const s = saws[i];
+      if (s.y < camBottom - 1 || s.y > camTopNow + 1) continue;
+      const moving = s.type !== 's';
+      if (!moving && Math.random() > 0.22) continue;
+      if (moving && Math.random() > 0.55) continue;
+      const a = Math.random() * TAU;
+      particles.push({
+        x: s.x + Math.cos(a) * s.r * 0.9, y: s.y + Math.sin(a) * s.r * 0.9,
+        vx: Math.cos(a) * (1.5 + Math.random() * 2.2) + (s.type === 'h' ? s.dir * s.speed * 0.5 : 0),
+        vy: Math.sin(a) * (1.5 + Math.random() * 2.2) + (s.type === 'v' ? s.dir * s.speed * 0.5 : 0),
+        life: 0, maxLife: 0.18 + Math.random() * 0.16,
+        size: 0.05 + Math.random() * 0.05, kind: 'w'
+      });
+    }
+    if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+  }
 
   // Рыбки покачиваются в цепочках
   for (let i = 0; i < fishes.length; i++) {
@@ -1805,6 +1976,15 @@ function updateEntities(dt) {
         f.baseX += ux * stp; f.baseY += uy * stp;
         f.x += ux * stp; f.y += uy * stp;
       }
+    }
+  }
+
+  // Сердечки плавно «выпрыгивают», когда появляются в кадре
+  const camTopH = camBottom + viewH;
+  for (let i = 0; i < hearts.length; i++) {
+    const h = hearts[i];
+    if (!h.taken && h.born !== undefined && h.born < 1 && h.y < camTopH + 1) {
+      h.born = Math.min(1, h.born + dt / 0.35);
     }
   }
 
@@ -1907,7 +2087,19 @@ function cullAndPrune(dt) {
 
 function fixedUpdate(dt) {
   if (state === 'paused') return; // на паузе мир и таймеры заморожены
+  catPrevX = cat.x; catPrevY = cat.y; camPrev = camBottom; // снимок для интерполяции отрисовки
   gameTime += dt;
+
+  // Буфер импульса: отложенный свайп срабатывает, как только игра снова принимает управление
+  if (impulseBuf > 0) {
+    impulseBuf -= dt;
+    if (impulseBuf <= 0) { impulseBuf = 0; bufPower = 0; }
+    else if (state === 'playing' && bufPower > 0) {
+      const bw = bufPower, bx = bufWx, by = bufWy;
+      bufPower = 0; impulseBuf = 0;
+      applyImpulse(bx, by, bw);
+    }
+  }
 
   if (state === 'gameover') {
     updateParticles(dt);
@@ -1924,6 +2116,9 @@ function fixedUpdate(dt) {
     if (x2T > 0) x2T = Math.max(0, x2T - dt);
     if (magnetT > 0) magnetT = Math.max(0, magnetT - dt);
     if (banner.t > 0) banner.t = Math.max(0, banner.t - dt);
+    if (shakeT > 0) { shakeT = Math.max(0, shakeT - dt); if (shakeT === 0) shakeMag = 0; }
+    if (edgeFlashT > 0) edgeFlashT = Math.max(0, edgeFlashT - dt);
+    if (comboPopT > 0) comboPopT = Math.max(0, comboPopT - dt);
     // Скины с эффектами: искры вокруг кота или шлейф позади
     const runSkin = SKINS[profile.skin];
     if (runSkin && runSkin.fx) {
@@ -1940,8 +2135,41 @@ function fixedUpdate(dt) {
           life: 0, maxLife: 0.4 + Math.random() * 0.3,
           size: 0.07 + Math.random() * 0.07, kind: kind
         });
-        if (particles.length > 260) particles.splice(0, particles.length - 260);
+        if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
       }
+    }
+      // След движения при быстром полёте: короткие полоски-частицы позади кота
+    if (trailT > 0) {
+      trailT -= dt;
+      const spdNow = Math.hypot(cat.vx, cat.vy);
+      if (spdNow > 10) {
+        trailAcc -= dt;
+        if (trailAcc <= 0) {
+          trailAcc = 0.035;
+          const ux = cat.vx / spdNow, uy = cat.vy / spdNow;
+          particles.push({
+            x: cat.x - ux * 0.9 + (Math.random() * 2 - 1) * 0.25,
+            y: cat.y - uy * 0.9 + (Math.random() * 2 - 1) * 0.25,
+            vx: -ux * (1.5 + Math.random() * 1.5), vy: -uy * (1.5 + Math.random() * 1.5),
+            life: 0, maxLife: 0.2 + Math.random() * 0.12,
+            size: 0.06 + Math.min(0.07, spdNow * 0.003), kind: (trailAcc > 0.02) ? 'w' : 'b'
+          });
+          if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+        }
+      }
+    }
+    // Зрачки следят за ближайшей пилой (если она рядом)
+    let bestGaze = 64, gx = 0, gy = 0, foundGaze = false;
+    for (let si = 0; si < saws.length; si++) {
+      const s = saws[si];
+      const ddx = s.x - cat.x, ddy = s.y - cat.y;
+      const d2 = ddx * ddx + ddy * ddy;
+      if (d2 < bestGaze) { bestGaze = d2; gx = ddx; gy = ddy; foundGaze = true; }
+    }
+    if (foundGaze) {
+      const dd = Math.sqrt(bestGaze) || 1;
+      cat.lookTargetX = gx / dd;
+      cat.lookTargetY = -gy / dd;
     }
   }
 
@@ -1967,6 +2195,9 @@ function fixedUpdate(dt) {
         trial.announced = true;
         showBanner('ИСПЫТАНИЕ', 'Пройди без урона: +' + trialReward() + ' рыбок');
         sfxTrial();
+        addWave(cat.x, cat.y, 9.0, COL.red, 0.8, 0.12);
+        triggerShake(1.6, 0.25);
+        vibrate(20);
       }
       if (cat.y > trial.endY) {
         trial.done = true; trial.active = false;
@@ -1977,6 +2208,8 @@ function fixedUpdate(dt) {
           bumpDaily('trial', 1);
           sfxHeart();
           showToast('Испытание пройдено! +' + rew + ' рыбок');
+          addWave(cat.x, cat.y, 5.0, COL.white, 0.6);
+          edgeFlashT = 0.45; edgeFlashKind = 0;
           checkAchievements();
           saveProfile(); updateBalanceUI();
         } else {
@@ -1992,7 +2225,7 @@ function fixedUpdate(dt) {
 }
 
 /* ==================== 9. ВВОД ==================== */
-const swipe = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY: 0, maxLen: 120 };
+const swipe = { active: false, id: null, startX: 0, startY: 0, curX: 0, curY: 0, maxLen: 120, fired: false };
 
 function computeMaxSwipe() {
   swipe.maxLen = Math.max(70, Math.min(170, Math.min(W, H) * 0.3));
@@ -2013,6 +2246,7 @@ canvas.addEventListener('pointerdown', function (e) {
   swipe.id = e.pointerId;
   swipe.startX = p.x; swipe.startY = p.y;
   swipe.curX = p.x; swipe.curY = p.y;
+  swipe.fired = false;
   try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
   e.preventDefault();
 });
@@ -2021,6 +2255,20 @@ canvas.addEventListener('pointermove', function (e) {
   if (!swipe.active || e.pointerId !== swipe.id) return;
   const p = ptr(e);
   swipe.curX = p.x; swipe.curY = p.y;
+  // Предсказание ввода: как только свайп набрал почти полную длину, импульс применяется сразу,
+  // не дожидаясь отпускания пальца (короткие и средние свайпы по-прежнему срабатывают на отпускании)
+  if (state === 'playing' && !swipe.fired) {
+    const dx = swipe.curX - swipe.startX;
+    const dyS = swipe.curY - swipe.startY;
+    const len = Math.hypot(dx, dyS);
+    if (len >= swipe.maxLen * 0.85) {
+      swipe.fired = true;
+      const power = Math.min(1, len / swipe.maxLen);
+      const wx = dx, wy = -dyS; // мировая ось Y направлена вверх
+      const wl = Math.hypot(wx, wy) || 1;
+      queueImpulse(wx / wl, wy / wl, power);
+    }
+  }
   e.preventDefault();
 });
 
@@ -2028,15 +2276,29 @@ function endPointer(e) {
   if (!swipe.active || e.pointerId !== swipe.id) return;
   swipe.active = false;
   swipe.id = null;
-  if (state !== 'playing') return;
+  const wasFired = swipe.fired;
+  swipe.fired = false;
   const dx = swipe.curX - swipe.startX;
   const dyS = swipe.curY - swipe.startY;
   const len = Math.hypot(dx, dyS);
-  if (len < 14) return; // слишком короткое движение — не свайп
+  if (state !== 'playing') {
+    // Буфер импульса: свайп, завершённый на смене состояния, применится, как только вернётся управление (в пределах 0.1 с)
+    if (!wasFired && len >= SWIPE_DEAD) {
+      const wx = dx, wy = -dyS;
+      const wl = Math.hypot(wx, wy) || 1;
+      bufWx = wx / wl; bufWy = wy / wl;
+      bufPower = Math.max(0.15, Math.min(1, len / swipe.maxLen));
+      impulseBuf = IMPULSE_BUFFER;
+    }
+    return;
+  }
+  // Если импульс уже сработал на движении — не повторяем
+  if (wasFired) { e.preventDefault(); return; }
+  if (len < SWIPE_DEAD) return; // слишком короткое движение — не свайп
   const power = Math.min(1, len / swipe.maxLen);
   const wx = dx, wy = -dyS; // мировая ось Y направлена вверх
   const wl = Math.hypot(wx, wy) || 1;
-  applyImpulse(wx / wl, wy / wl, power);
+  queueImpulse(wx / wl, wy / wl, power);
   e.preventDefault();
 }
 canvas.addEventListener('pointerup', endPointer);
@@ -2070,7 +2332,7 @@ window.addEventListener('keydown', function (e) {
   if (!ok) return;
   e.preventDefault();
   initAudio();
-  applyImpulse(dx, dy, 0.85);
+  queueImpulse(dx, dy, 0.85);
 });
 
 window.addEventListener('pointerdown', function () { initAudio(); }, { passive: true });
@@ -2082,12 +2344,14 @@ document.addEventListener('visibilitychange', function () {
 
 /* ==================== 10. ОТРИСОВКА ==================== */
 const STARS = [];
-for (let i = 0; i < 90; i++) {
+for (let i = 0; i < 110; i++) {
   STARS.push({
     x: Math.random(), y: Math.random(),
-    r: 0.6 + Math.random() * 1.8,
+    r: 0.5 + Math.random() * 1.7,
     a: 0.12 + Math.random() * 0.38,
-    p: 0.08 + Math.random() * 0.28
+    p: 0.08 + Math.random() * 0.28,
+    tw: Math.random() * TAU,              // фаза мерцания
+    ts: 0.6 + Math.random() * 1.8         // скорость мерцания
   });
 }
 const LINES = [];
@@ -2100,6 +2364,18 @@ for (let i = 0; i < 7; i++) {
     tilt: (Math.random() * 2 - 1) * 0.5
   });
 }
+// Дальние «трубы»: 3 слоя параллакса за стенами шахты (белая/синяя полупрозрачная)
+const TUBES = [];
+for (let l = 0; l < 3; l++) {
+  for (let i = 0; i < 5; i++) {
+    TUBES.push({
+      x: (Math.random() < 0.5 ? -1 : 1) * (0.06 + l * 0.05 + Math.random() * 0.07),
+      y: Math.random(), w: 0.02 + l * 0.012 + Math.random() * 0.02, h: 0.08 + Math.random() * 0.12,
+      p: 0.16 + l * 0.12, a: 0.1 + l * 0.07, l: l
+    });
+  }
+}
+TUBES.sort(function (a, b) { return a.l - b.l; });
 
 function rrPx(g, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -2239,20 +2515,60 @@ function buildSprites() {
     g.fillRect(0, 0, 128, 128);
     glowSpr = cv;
   })();
+
+  // Синее свечение — для подсветки кота и бонусов
+  (function () {
+    const cv = spriteCanvas(128, 128);
+    const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(43,123,255,1)');
+    gr.addColorStop(0.5, 'rgba(43,123,255,0.5)');
+    gr.addColorStop(1, 'rgba(43,123,255,0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 128, 128);
+    blueGlowSpr = cv;
+  })();
 }
 
 function drawBackground() {
-  const camY = camBottom + viewH / 2;
+  const camY = viewCam + viewH / 2;
   const th = THEMES[profile.theme] || THEMES.classic;
+  // Спавн-«пыль»: 3 слоя дальних труб за стенами шахты (лёгкий параллакс)
+  for (let i = 0; i < TUBES.length; i++) {
+    const tb = TUBES[i];
+    let sy = ((tb.y * H + camY * S * tb.p) % (H + 120));
+    if (sy < 0) sy += H + 120;
+    sy -= 60;
+    const tw = Math.max(2, tb.w * W);
+    const thh = tb.h * H;
+    const tx = W / 2 + tb.x * W;
+    ctx.globalAlpha = tb.a;
+    ctx.fillStyle = th.lines;
+    rrPx(ctx, tx - tw / 2, sy, tw, thh, tw * 0.45);
+    ctx.fill();
+    if (tb.l > 0) {
+      // «оконца» на ближних трубах
+      ctx.globalAlpha = tb.a * 1.3;
+      ctx.fillStyle = th.stars;
+      const wn = 3;
+      for (let k = 0; k < wn; k++) {
+        ctx.fillRect(tx - tw * 0.18, sy + thh * (0.16 + k * 0.24), tw * 0.36, Math.max(1.5, tw * 0.22));
+      }
+    }
+  }
+  ctx.globalAlpha = 1;
+  // Звёзды с мягким мерцанием
   ctx.fillStyle = th.stars;
   for (let i = 0; i < STARS.length; i++) {
     const s = STARS[i];
     const sx = s.x * W;
     let sy = (s.y * H + camY * S * s.p) % H;
     if (sy < 0) sy += H;
-    ctx.globalAlpha = s.a;
-    const sz = s.r * 2;
-    ctx.fillRect(sx - s.r, sy - s.r, sz, sz);
+    const twk = 0.62 + 0.38 * Math.sin(gameTime * s.ts + s.tw);
+    ctx.globalAlpha = s.a * twk;
+    const r2 = s.r * (0.82 + 0.28 * twk);
+    const sz = r2 * 2;
+    ctx.fillRect(sx - r2, sy - r2, sz, sz);
   }
   ctx.globalAlpha = 1;
   // Тонкие линии параллакса — одним путём
@@ -2333,18 +2649,76 @@ function drawWalls() {
   ctx.fillStyle = th.edge;
   ctx.fillRect(X(innerL) - lwEdge, 0, lwEdge, H);
   ctx.fillRect(X(innerR + bevel), 0, lwEdge, H);
+
+  // Декоративные лампы на стенах и предупреждающие полосатые метки у края шахты
+  ctx.save();
+  const lampStep = 3.6;
+  const k0l = Math.floor(camBottom / lampStep) - 1;
+  const k1l = Math.ceil(camTop / lampStep) + 1;
+  for (let k = k0l; k <= k1l; k++) {
+    const wy = k * lampStep + 0.6;
+    const sy2 = Y(wy);
+    const pulse = 0.55 + 0.45 * Math.sin(gameTime * 2.2 + k * 1.7);
+    // левая стена
+    const lx = X(innerL - bevel) - lwEdge;
+    ctx.fillStyle = COL.black;
+    rrPx(ctx, lx - 0.16 * S, sy2 - 0.09 * S, 0.16 * S, 0.18 * S, Math.max(1, 0.04 * S));
+    ctx.fill();
+    ctx.globalAlpha = 0.35 + 0.6 * pulse;
+    ctx.fillStyle = th.lines;
+    ctx.fillRect(lx - 0.11 * S, sy2 - 0.045 * S, 0.06 * S, 0.09 * S);
+    // правая стена
+    const rx = X(innerR + bevel) + lwEdge;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = COL.black;
+    rrPx(ctx, rx, sy2 - 0.09 * S, 0.16 * S, 0.18 * S, Math.max(1, 0.04 * S));
+    ctx.fill();
+    ctx.globalAlpha = 0.35 + 0.6 * pulse;
+    ctx.fillStyle = th.lines;
+    ctx.fillRect(rx + 0.05 * S, sy2 - 0.045 * S, 0.06 * S, 0.09 * S);
+    // красно-белая «предупреждающая» полоса у кромки (каждая третья лампа)
+    if (k % 3 === 0) {
+      ctx.globalAlpha = 0.85;
+      const segs = 3;
+      const ph = 0.34 * S;
+      for (let q = 0; q < segs; q++) {
+        ctx.fillStyle = q % 2 === 0 ? COL.red : COL.white;
+        const yy = sy2 + 0.42 * S + q * (ph / segs);
+        ctx.fillRect(X(innerL) - lwEdge - 0.09 * S, yy, 0.07 * S, ph / segs - 1);
+        ctx.fillRect(X(innerR + bevel) + lwEdge + 0.02 * S, yy, 0.07 * S, ph / segs - 1);
+      }
+    }
+  }
+  ctx.restore();
 }
 
 function drawPlatforms() {
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   for (let i = 0; i < platforms.length; i++) {
     const p = platforms[i];
     if (p.dead) continue;
-    if (p.y + 1.2 < camBottom || p.y - p.h - 1.2 > camTop) continue;
+    if (p.y + 1.2 < viewCam || p.y - p.h - 1.2 > camTop) continue;
+    // Плавное всплытие: смещение вниз в начале появления
+    const bornT = (p.born !== undefined && p.born > 0 && p.born < 1) ? (1 - p.born) : 0;
+    const ease = bornT > 0 ? (bornT * bornT * (3 - 2 * bornT)) : 0;
     ctx.save();
+    if (ease > 0) {
+      ctx.globalAlpha = Math.max(0.05, 1 - ease);
+      ctx.translate(0, ease * ease * 0.55 * S);
+    }
     if (p.breaking) ctx.translate(Math.sin(gameTime * 85) * 0.045 * S, 0);
     drawSlab(p.x, p.y, p.w, p.h, 0.15);
     const sx = X(p.x), sy = Y(p.y), sw = p.w * S, sh = p.h * S;
+
+    // Мягкая тень-подсветка под плитой, если она надёжно видна
+    if (ease <= 0 && p.h > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = COL.black;
+      rrPx(ctx, sx + 0.1 * S, sy + sh + 0.02 * S, Math.max(4, sw - 0.2 * S), Math.max(3, sh * 0.35), Math.max(1, 0.08 * S));
+      ctx.fill();
+      ctx.restore();
+    }
 
     if (p.kind === 'bounce') {
       // Синяя пружинная накладка на верхней грани
@@ -2481,10 +2855,10 @@ function drawPlatforms() {
 
 // Потоки воздуха: вертикальные штрихи, летящие вверх, и синяя стрелка
 function drawWinds() {
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   for (let i = 0; i < winds.length; i++) {
     const w = winds[i];
-    if (w.y + w.h / 2 < camBottom - 1 || w.y - w.h / 2 > camTop + 1) continue;
+    if (w.y + w.h / 2 < viewCam - 1 || w.y - w.h / 2 > camTop + 1) continue;
     ctx.save();
     ctx.strokeStyle = 'rgba(255,255,255,0.4)';
     ctx.lineWidth = Math.max(1.5, 0.035 * S);
@@ -2528,7 +2902,7 @@ function drawFishSprite(sx, sy, scale, angle) {
 }
 
 function drawFishChains() {
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   // Ниточки всех рыбок — одним путём и одним штрихом
   let any = false;
   ctx.strokeStyle = 'rgba(255,255,255,0.32)';
@@ -2537,7 +2911,7 @@ function drawFishChains() {
   for (let i = 0; i < fishes.length; i++) {
     const f = fishes[i];
     if (!f.alive) continue;
-    if (f.y < camBottom - 3 || f.y > camTop + 3) continue;
+    if (f.y < viewCam - 3 || f.y > camTop + 3) continue;
     const sx = X(f.x), sy = Y(f.y);
     const lineLen = (f.top ? 1.65 : 1.1) * S;
     ctx.moveTo(sx, sy - 0.22 * S);
@@ -2549,7 +2923,7 @@ function drawFishChains() {
   for (let i = 0; i < fishes.length; i++) {
     const f = fishes[i];
     if (!f.alive) continue;
-    if (f.y < camBottom - 3 || f.y > camTop + 3) continue;
+    if (f.y < viewCam - 3 || f.y > camTop + 3) continue;
     const sx = X(f.x), sy = Y(f.y);
     const sc = S * (1 + 0.03 * Math.sin(gameTime * 3 + f.phase));
     drawFishSprite(sx, sy, sc, Math.sin(gameTime * 2.1 + f.phase) * 0.16);
@@ -2578,20 +2952,46 @@ function drawHearts() {
     const sx = X(h.x), sy = Y(h.y);
     if (sy < -70 || sy > H + 70) continue;
     const pulse = 1 + 0.07 * Math.sin(gameTime * 4.5 + h.phase);
-    drawHeartSprite(sx, sy, 0.55 * S * pulse);
+    const b = h.born === undefined ? 1 : h.born;
+    const bs = 0.35 + 0.65 * Math.min(1, b);
+    drawHeartSprite(sx, sy, 0.55 * S * pulse * bs);
+  }
+}
+
+// Кольца-волны: бонусы, испытание, удар — расширяются и растворяются
+function drawWaves() {
+  for (let i = 0; i < waves.length; i++) {
+    const wv = waves[i];
+    const t = wv.t / wv.dur;
+    const r = wv.r0 + (wv.maxR - wv.r0) * (1 - (1 - t) * (1 - t));
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - t);
+    ctx.strokeStyle = wv.color;
+    ctx.lineWidth = Math.max(2, wv.width * S * (1 - t * 0.4));
+    ctx.beginPath();
+    ctx.arc(X(wv.x), Y(wv.y), r * S, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
 // Бонусы на уровне: звезда (неуязвимость), ракета (рывок), ×2 (рыбки вдвое)
 function drawBonuses() {
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   for (let i = 0; i < bonuses.length; i++) {
     const b = bonuses[i];
     if (b.taken) continue;
-    if (b.y < camBottom - 2 || b.y > camTop + 2) continue;
+    if (b.y < viewCam - 2 || b.y > camTop + 2) continue;
     const sx = X(b.x), sy = Y(b.y);
     const pulse = 1 + 0.08 * Math.sin(gameTime * 5 + b.phase);
     const r = 0.62 * S * pulse;
+    // Мягкое свечение вокруг бонуса (синее или красное у ракеты)
+    ctx.save();
+    const gr = r * 2.3;
+    ctx.globalAlpha = 0.3 + 0.12 * Math.sin(gameTime * 5 + b.phase);
+    ctx.drawImage(b.type === 'rocket' ? glowSpr : blueGlowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
+    ctx.restore();
+    ctx.globalAlpha = 1;
     ctx.save();
     ctx.translate(sx, sy);
     if (b.type === 'star') {
@@ -2645,7 +3045,7 @@ function drawBonuses() {
 }
 
 function drawSaws() {
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   for (let i = 0; i < saws.length; i++) {
     const s = saws[i];
     const sx = X(s.x), sy = Y(s.y);
@@ -2659,7 +3059,16 @@ function drawSaws() {
       ctx.strokeStyle = COL.white;
       ctx.lineWidth = Math.max(1.5, 0.035 * S);
       ctx.setLineDash([0.14 * S, 0.12 * S]);
-      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(sx, sy); ctx.stroke();
+      // Цепь с лёгким покачиванием (квадратичная дуга)
+      const mcx = (ax + sx) / 2, mcy = (ay + sy) / 2;
+      const cdx = sx - ax, cdy = sy - ay;
+      const clen = Math.hypot(cdx, cdy) || 1;
+      const swayC = Math.sin(gameTime * 5.5 + s.phase * 1.7) * 0.11 * S + (s.amp * 0.1 * S) * Math.cos(s.t * s.freq + s.phase);
+      const ncx = -cdy / clen, ncy = cdx / clen;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo(mcx + ncx * swayC, mcy + ncy * swayC, sx, sy);
+      ctx.stroke();
       ctx.restore();
       drawSlab(s.ax - 0.45, s.ay + 0.42, 0.9, 0.42, 0.1);
     } else if (s.type === 'h') {
@@ -2706,11 +3115,11 @@ function drawSaws() {
 }
 
 function drawLasers() {
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   for (let i = 0; i < lasers.length; i++) {
     const l = lasers[i];
     const lHalf = l.vert ? l.h / 2 : 0;
-    if (l.y + lHalf < camBottom - 3 || l.y - lHalf > camTop + 3) continue;
+    if (l.y + lHalf < viewCam - 3 || l.y - lHalf > camTop + 3) continue;
     const sx = X(l.x), sy = Y(l.y);
     if (l.vert) {
       // Вертикальный лазер
@@ -2718,6 +3127,7 @@ function drawLasers() {
       const y0 = sy - hh, y1 = sy + hh;
       const nodeW = Math.max(14, 0.56 * S), nodeH = Math.max(8, 0.3 * S);
       ctx.save();
+      if (l.warn) ctx.translate(Math.sin(gameTime * 70 + l.phase) * 0.05 * S, 0);
       if (l.active) {
         ctx.globalAlpha = 0.28;
         ctx.strokeStyle = COL.red;
@@ -2775,6 +3185,10 @@ function drawLasers() {
     const x0 = sx - hw, x1 = sx + hw;
     const nodeW = Math.max(8, 0.3 * S), nodeH = Math.max(14, 0.56 * S);
     ctx.save();
+    // Дрожание лазера перед включением (предупреждение) и при активном луче
+    const jx = l.warn ? Math.sin(gameTime * 70 + l.phase) * 0.05 * S : 0;
+    const jy = l.active ? Math.sin(gameTime * 95 + l.phase * 3) * 0.018 * S : 0;
+    ctx.translate(jx, jy);
     if (l.active) {
       // Красный луч с белой сердцевиной и свечением
       ctx.globalAlpha = 0.28;
@@ -2835,7 +3249,7 @@ function drawLasers() {
 
 function drawEdgeWarnings() {
   if (state !== 'playing') return;
-  const camTop = camBottom + viewH;
+  const camTop = viewCam + viewH;
   for (let i = 0; i < saws.length; i++) {
     const s = saws[i];
     if (s.y > camTop - 0.6 && s.y < camTop + 4.2) {
@@ -2925,7 +3339,26 @@ function drawEar(g, skin, sign, fold) {
 }
 
 // Локальная отрисовка кота: центр (0,0), радиус 1, ось Y вниз (экранная)
-function drawCatLocal(g, skin, blink, fold, lx, ly) {
+function drawCatLocal(g, skin, blink, fold, lx, ly, squeeze) {
+  const sq = squeeze || 0;
+  // Внешний белый контур-обводка: кот читается на любом фоне и поверх любых плит
+  g.save();
+  g.strokeStyle = COL.white;
+  g.lineWidth = 0.17;
+  g.lineJoin = 'round';
+  for (let s2 = -1; s2 <= 1; s2 += 2) {
+    g.beginPath();
+    g.moveTo(s2 * 0.78, -0.42);
+    g.lineTo(s2 * (0.56 + 0.24 * fold), -1.16 + 0.5 * fold);
+    g.lineTo(s2 * 0.14, -0.84 + 0.1 * fold);
+    g.closePath();
+    g.stroke();
+  }
+  g.beginPath();
+  g.arc(0, 0, 1, 0, TAU);
+  g.stroke();
+  g.restore();
+
   // Уши (позади тела)
   drawEar(g, skin, -1, fold);
   drawEar(g, skin, 1, fold);
@@ -2938,6 +3371,17 @@ function drawCatLocal(g, skin, blink, fold, lx, ly) {
   g.strokeStyle = skin.line;
   g.lineWidth = 0.07;
   g.stroke();
+
+  // Мягкий блик по верхнему краю тела («контровой свет»)
+  g.save();
+  g.strokeStyle = skin.line;
+  g.globalAlpha *= 0.5;
+  g.lineWidth = 0.07;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.arc(0, 0, 0.84, Math.PI * 1.1, Math.PI * 1.62);
+  g.stroke();
+  g.restore();
 
   // Лапки
   for (let s = -1; s <= 1; s += 2) {
@@ -2993,8 +3437,8 @@ function drawCatLocal(g, skin, blink, fold, lx, ly) {
   g.fillStyle = COL.white;
   g.beginPath(); g.arc(-0.05, 0.55, 0.035, 0, TAU); g.fill();
 
-  // Глаза
-  const eyeOpen = 1 - blink * 0.92;
+  // Глаза (прищур при быстром полёте)
+  const eyeOpen = Math.max(0.12, 1 - blink * 0.92 - sq * 0.38);
   for (let s = -1; s <= 1; s += 2) {
     const ex = s * 0.34, ey = -0.12;
     g.fillStyle = skin.eye;
@@ -3111,13 +3555,21 @@ function drawCatFigure() {
   if (state === 'playing' && invuln > 0) {
     alpha *= (Math.sin(gameTime * 44) > 0) ? 0.95 : 0.32;
   }
+  const px = X(rcatX), py = Y(rcatY);
+  // Мягкое свечение вокруг кота при активных бонусах и защите
+  if ((state === 'playing' || state === 'paused') && (starT > 0 || rocketT > 0 || x2T > 0 || runShield || magnetT > 0)) {
+    const gr = S * 1.85;
+    ctx.save();
+    ctx.globalAlpha = 0.24 + 0.07 * Math.sin(gameTime * 6);
+    ctx.drawImage(rocketT > 0 ? glowSpr : blueGlowSpr, px - gr, py - gr, gr * 2, gr * 2);
+    ctx.restore();
+  }
   ctx.save();
   ctx.globalAlpha = Math.max(0.08, Math.min(1, alpha));
 
   // Хвост-лента позади тела
   drawTailWorld(skin);
 
-  const px = X(cat.x), py = Y(cat.y);
   const angS = -cat.wobbleAngle;
   ctx.translate(px, py);
   // Деформация: растяжение/сплющивание вдоль нормали удара или импульса
@@ -3127,7 +3579,7 @@ function drawCatFigure() {
   ctx.scale(S, S);
 
   const blink = cat.blinkT > 0 ? Math.min(1, cat.blinkT / 0.05) : 0;
-  drawCatLocal(ctx, skin, blink, cat.earFold, cat.lookX, cat.lookY);
+  drawCatLocal(ctx, skin, blink, cat.earFold, cat.lookX, cat.lookY, cat.squeeze);
   ctx.restore();
 }
 
@@ -3171,7 +3623,7 @@ function drawSkinPreview(cv, id) {
 /* ---------- ЭФФЕКТЫ АКТИВНЫХ ПРЕДМЕТОВ ---------- */
 function drawRunEffects() {
   if (state !== 'playing' && state !== 'paused') return;
-  const cx = X(cat.x), cy = Y(cat.y);
+  const cx = X(rcatX), cy = Y(rcatY);
   if (runShield) {
     // Голубое кольцо щита вокруг кота
     ctx.save();
@@ -3244,7 +3696,7 @@ function drawSwipeAim() {
   if (len < 10) return;
   const power = Math.min(1, len / swipe.maxLen);
   const ux = dx / len, uy = dyS / len;
-  const cx = X(cat.x), cy = Y(cat.y);
+  const cx = X(rcatX), cy = Y(rcatY);
   const r0 = 1.45 * S;
   const arrowLen = r0 + 14 + power * Math.min(W, H) * 0.2;
   const x0 = cx + ux * r0, y0 = cy + uy * r0;
@@ -3369,6 +3821,27 @@ function drawHUD() {
     ctx.restore();
   }
 
+  // Надпись «Комбо ×N» при переходе на новый множитель (плавно всплывает и тает)
+  if (comboPopT > 0) {
+    const t = comboPopT / 0.7;
+    const cfs = Math.round(Math.max(20, Math.min(30, W * 0.07)) * (1 + 0.28 * (1 - t) * (1 - t)));
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, t * 1.8);
+    ctx.font = '900 ' + cfs + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = COL.black;
+    const ctxt = 'Комбо ×' + comboPopMul;
+    // Учитываем строку статусов, чтобы надпись не наезжала на плашку испытания
+    const cyy = topY + scoreFont + statFont + 46 + Math.max(0, 1 - t) * 0.45 * scoreFont;
+    ctx.strokeText(ctxt, xCenter, cyy);
+    ctx.fillStyle = COL.blue;
+    ctx.fillText(ctxt, xCenter, cyy);
+    ctx.restore();
+  }
+
   // Плашка испытания под HUD
   if (trial.active && !trial.done) {
     ctx.font = '900 ' + Math.round(Math.max(13, Math.min(17, W * 0.038))) + 'px ' + FONT;
@@ -3429,12 +3902,56 @@ function drawSlowmo() {
   ctx.restore();
 }
 
+// Вспышка по краям экрана при подборе бонуса / прохождении испытания
+function drawEdgeFlash() {
+  if (edgeFlashT <= 0 || state !== 'playing') return;
+  const a = Math.min(1, edgeFlashT / 0.45);
+  const t = Math.max(8, Math.min(W, H) * 0.1 * a);
+  ctx.save();
+  ctx.fillStyle = edgeFlashKind ? 'rgba(255,34,51,0.22)' : 'rgba(43,123,255,0.22)';
+  ctx.globalAlpha = a;
+  ctx.fillRect(0, 0, W, t);
+  ctx.fillRect(0, H - t, W, t);
+  ctx.fillRect(0, 0, t, H);
+  ctx.fillRect(W - t, 0, t, H);
+  ctx.restore();
+}
+
+// Сглаживание отрисовки: позиции между физическими шагами (убирает рывки на 60/120 Гц)
+function smoothView() {
+  let a = 0;
+  if (state === 'playing' && acc > 0 && acc < STEP) a = acc / STEP;
+  viewCam = camPrev + (camBottom - camPrev) * a;
+  rcatX = catPrevX + (cat.x - catPrevX) * a;
+  rcatY = catPrevY + (cat.y - catPrevY) * a;
+}
+
+function drawOverlayFx() {
+  // Виньетка: затемнение краёв экрана для глубины
+  if (vignetteGrad) {
+    ctx.save();
+    ctx.fillStyle = vignetteGrad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+  drawEdgeFlash();
+  drawSlowmo();
+}
+
 function render() {
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  // Тряска экрана: смещение всего игрового мира; HUD рисуется отдельно и не дрожит
+  let sx = 0, sy = 0;
+  if (state === 'playing' && shakeT > 0 && shakeDur > 0) {
+    const k = shakeT / shakeDur;
+    const amp = shakeMag * k * k;
+    sx = Math.sin(gameTime * 173) * amp * 1.1 + (Math.random() * 2 - 1) * amp * 0.35;
+    sy = Math.cos(gameTime * 211) * amp * 0.9 + (Math.random() * 2 - 1) * amp * 0.35;
+  }
+  ctx.setTransform(DPR, 0, 0, DPR, sx * DPR, sy * DPR);
   ctx.globalAlpha = 1;
   ctx.fillStyle = COL.black;
-  ctx.fillRect(0, 0, W, H);
-
+  ctx.fillRect(-Math.abs(sx) - 2, -Math.abs(sy) - 2, W + Math.abs(sx) * 2 + 4, H + Math.abs(sy) * 2 + 4);
+  smoothView();
   drawBackground();
   drawWalls();
   drawPlatforms();
@@ -3445,12 +3962,14 @@ function render() {
   drawSaws();
   drawLasers();
   drawParticles();
+  drawWaves();
   drawCatFigure();
   drawRunEffects();
   drawSwipeAim();
   drawEdgeWarnings();
   drawFlash();
-  drawSlowmo();
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawOverlayFx();
   if (state === 'playing' || state === 'paused') drawHUD();
   drawBanner();
 }
@@ -4255,8 +4774,12 @@ function startGame() {
   skinFxT = 0;
   swipe.active = false;
   swipe.id = null;
+  swipe.fired = false;
   cullT = 0;
   acc = 0;
+  shakeT = 0; shakeMag = 0; edgeFlashT = 0; comboPopT = 0;
+  coyoteT = COYOTE_TIME; impulseBuf = 0; bufPower = 0; trailT = 0;
+  waves.length = 0;
   resetWorld();
   resetCat();
   if (runHeadstart) {
@@ -4290,6 +4813,10 @@ function goToMenu() {
   combo = 0;
   swipe.active = false;
   swipe.id = null;
+  swipe.fired = false;
+  coyoteT = 0; impulseBuf = 0; bufPower = 0; trailT = 0;
+  shakeT = 0; shakeMag = 0; edgeFlashT = 0; comboPopT = 0;
+  waves.length = 0;
   goEl.classList.add('hidden');
   pauseEl.classList.add('hidden');
   pauseBtn.classList.add('hidden');
@@ -4332,6 +4859,7 @@ function pauseGame() {
   state = 'paused';
   swipe.active = false;
   swipe.id = null;
+  swipe.fired = false;
   if (pauseInfoEl) {
     const parts = [];
     parts.push('Высота: ' + score + ' м');
@@ -4350,6 +4878,9 @@ function resumeGame() {
   if (state !== 'paused') return;
   state = 'playing';
   acc = 0;
+  // После паузы камера и кот начинают с текущих позиций без скачка интерполяции
+  camPrev = camBottom; viewCam = camBottom;
+  catPrevX = cat.x; catPrevY = cat.y;
   pauseEl.classList.add('hidden');
 }
 
@@ -4378,12 +4909,14 @@ function frame(now) {
   if (state !== 'paused' && slowmoT > 0) slowmoT = Math.max(0, slowmoT - dt);
   if (state !== 'paused') acc += dt * (slowmoT > 0 ? 0.45 : 1); // на паузе не накапливаем время; замедление растягивает время
   let guard = 0;
-  while (acc >= STEP && guard < 14) {
+  while (acc >= STEP && guard < 10) {
     fixedUpdate(STEP);
     acc -= STEP;
     guard++;
   }
-  if (guard >= 14) acc = 0;
+  // При сильной просадке кадров не «догоняем» рывками: сбрасываем долг и клампим остаток
+  if (guard >= 10) acc = 0;
+  if (acc > STEP) acc = STEP;
   render();
 }
 
@@ -4460,7 +4993,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 let updatePending = false;
 let updateReloading = false;
 
