@@ -175,6 +175,60 @@ html.standalone .overlay {
 #pauseBtn { left: calc(10px + env(safe-area-inset-left, 0px)); }
 #fsBtn { left: 50%; transform: translateX(-50%); white-space: nowrap; }
 #muteBtn.off { color: var(--red); border-color: var(--red); }
+
+/* ==================== НОВЫЕ ВКЛАДКИ, ТЕМЫ, УЛУЧШЕНИЯ, НАГРАДЫ ==================== */
+.tabs { max-width: 380px; gap: 6px; }
+.tab { font-size: 13px; letter-spacing: 0.3px; padding: 8px 4px; }
+.themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
+.theme-card {
+  font-family: inherit; color: var(--white); background: var(--black);
+  border: 3px solid var(--white); border-radius: 14px;
+  padding: 7px 8px; display: flex; align-items: center; gap: 8px; text-align: left;
+  cursor: pointer; touch-action: manipulation; min-width: 0;
+}
+.theme-card canvas { width: 58px; height: 40px; flex: 0 0 58px; border-radius: 6px; display: block; }
+.theme-card.selected { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+.theme-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.theme-name { font-size: 12px; font-weight: 900; white-space: nowrap; }
+.theme-price { font-size: 10.5px; font-weight: 800; }
+.theme-price.on { color: var(--blue); }
+.theme-price.poor { color: var(--red); }
+.item-card.static { cursor: default; }
+.item-card.claimed { opacity: 0.55; }
+.item-progress { height: 8px; border-radius: 4px; background: rgba(255,255,255,0.18); overflow: hidden; margin-top: 3px; }
+.item-progress i { display: block; height: 100%; background: var(--blue); border-radius: 4px; }
+.item-check { flex: 0 0 auto; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.seg { display: flex; gap: 6px; width: 100%; }
+.seg-btn {
+  flex: 1; font-family: inherit; font-size: 12.5px; font-weight: 900; color: var(--white);
+  background: var(--black); border: 3px solid var(--white); border-radius: 12px;
+  padding: 9px 4px; cursor: pointer; touch-action: manipulation;
+}
+.seg-btn.active { background: var(--blue); }
+.set-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; padding: 8px 10px; border: 3px solid var(--white); border-radius: 14px; text-align: left;
+}
+.set-row .lbl { font-size: 13px; font-weight: 800; display: flex; flex-direction: column; gap: 2px; }
+.toggle {
+  font-family: inherit; font-size: 12px; font-weight: 900; border: 2px solid var(--white);
+  background: var(--black); color: var(--white); border-radius: 10px;
+  padding: 8px 12px; cursor: pointer; min-width: 82px; touch-action: manipulation;
+}
+.toggle.on { background: var(--blue); }
+.stats-box { width: 100%; display: flex; flex-direction: column; gap: 5px; }
+.stat-row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 800; text-align: left; }
+.stat-row b { color: var(--blue); white-space: nowrap; }
+#toast {
+  position: absolute; left: 50%; top: calc(12px + env(safe-area-inset-top, 0px));
+  transform: translateX(-50%) translateY(-10px); z-index: 70;
+  background: var(--black); color: var(--white); border: 3px solid var(--blue); border-radius: 14px;
+  padding: 9px 14px; font-size: 13px; font-weight: 900; opacity: 0; pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s ease; max-width: 86%; text-align: center; line-height: 1.3;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#game.lefty #muteBtn { left: calc(10px + env(safe-area-inset-left, 0px)); right: auto; }
+#game.lefty #pauseBtn { right: calc(10px + env(safe-area-inset-right, 0px)); left: auto; }
 </style>
 </head>
 <body>
@@ -187,6 +241,8 @@ html.standalone .overlay {
       <div class="tabs">
         <button id="tabPlay" class="tab active" type="button">Игра</button>
         <button id="tabShop" class="tab" type="button">Магазин</button>
+        <button id="tabRewards" class="tab" type="button">Награды</button>
+        <button id="tabSettings" class="tab" type="button">Настройки</button>
       </div>
 
       <div id="viewPlay" class="tab-view">
@@ -203,9 +259,54 @@ html.standalone .overlay {
         <div class="balance">Рыбок: <span id="fishBalShop">0</span></div>
         <div class="shop-section">Скины</div>
         <div id="skins" class="skins"></div>
+        <div class="shop-section">Темы стен</div>
+        <div id="themes" class="themes"></div>
         <div class="shop-section">Предметы на одну игру</div>
         <div id="items" class="items"></div>
+        <div class="shop-section">Улучшения навсегда</div>
+        <div id="upgrades" class="items"></div>
         <p class="keys">Купленные предметы сами срабатывают в следующей игре</p>
+      </div>
+
+      <div id="viewRewards" class="tab-view hidden">
+        <h2 class="shop-title">НАГРАДЫ</h2>
+        <div class="balance">Рыбок: <span id="fishBalRewards">0</span></div>
+        <div class="shop-section">Ежедневный бонус</div>
+        <button id="dailyBonusBtn" class="item-card" type="button">
+          <div class="item-info">
+            <span class="item-name" id="dailyBonusTitle">Ежедневный бонус</span>
+            <span class="item-desc" id="dailyBonusDesc"></span>
+          </div>
+          <span class="item-price" id="dailyBonusPrice"></span>
+        </button>
+        <div class="shop-section">Задания дня</div>
+        <div id="dailyTasks" class="items"></div>
+        <div class="shop-section">Достижения</div>
+        <div id="achList" class="items"></div>
+      </div>
+
+      <div id="viewSettings" class="tab-view hidden">
+        <h2 class="shop-title">НАСТРОЙКИ</h2>
+        <div class="shop-section">Сложность</div>
+        <div id="diffSeg" class="seg"></div>
+        <div class="shop-section">Звук и управление</div>
+        <div class="set-row">
+          <span class="lbl">Музыка</span>
+          <button id="musicToggle" class="toggle" type="button">Вкл</button>
+        </div>
+        <div class="set-row">
+          <span class="lbl">Режим для левшей<span class="item-desc">Пауза и звук меняются местами</span></span>
+          <button id="leftyToggle" class="toggle" type="button">Выкл</button>
+        </div>
+        <button id="shareBtn" class="item-card" type="button">
+          <div class="item-info">
+            <span class="item-name">Поделиться игрой</span>
+            <span class="item-desc">Отправить ссылку друзьям</span>
+          </div>
+          <span class="item-check">→</span>
+        </button>
+        <div class="shop-section">Статистика</div>
+        <div id="statsBox" class="stats-box"></div>
       </div>
     </div>
   </div>
@@ -227,11 +328,13 @@ html.standalone .overlay {
       <div id="newBest" class="new-best hidden">Новый рекорд!</div>
       <button id="retryBtn" class="btn-main" type="button">ЕЩЁ РАЗ</button>
       <button id="menuBtn" class="btn-link" type="button">В меню</button>
+      <button id="shareScoreBtn" class="btn-link" type="button">Поделиться результатом</button>
     </div>
   </div>
 
   <button id="pauseBtn" class="hidden" type="button">Пауза</button>
   <button id="muteBtn" type="button">Звук: вкл</button>
+  <div id="toast"></div>
 </div>
 
 <script>
@@ -259,21 +362,80 @@ const TAIL_NODES = 8;
 const TAIL_SEG = 0.33;
 const SAW_KNOCK_X = 6.5;
 const SAW_KNOCK_Y = -9.5;
-const SKIN_ORDER = ['black', 'white', 'red', 'ghost'];
+const SKIN_ORDER = ['black', 'white', 'red', 'ghost', 'neon', 'comet', 'star'];
 const SKINS = {
   black: { id: 'black', name: 'Чёрный',  price: 0,  body: '#000000', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ff2233', bell: '#2b7bff', tip: '#ffffff', alpha: 1 },
   white: { id: 'white', name: 'Белый',   price: 30, body: '#ffffff', line: '#000000', eye: '#000000', pupil: '#ffffff', collar: '#ff2233', bell: '#2b7bff', tip: '#ff2233', alpha: 1 },
   red:   { id: 'red',   name: 'Красный', price: 80, body: '#ff2233', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ffffff', bell: '#2b7bff', tip: '#ffffff', alpha: 1 },
-  ghost: { id: 'ghost', name: 'Призрак', price: 150, body: '#000000', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ff2233', bell: '#2b7bff', tip: '#ffffff', alpha: 0.5 }
+  ghost: { id: 'ghost', name: 'Призрак', price: 150, body: '#000000', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ff2233', bell: '#2b7bff', tip: '#ffffff', alpha: 0.5 },
+  neon:  { id: 'neon',  name: 'Неон',    price: 220, body: '#000000', line: '#2b7bff', eye: '#ffffff', pupil: '#000000', collar: '#ffffff', bell: '#2b7bff', tip: '#2b7bff', alpha: 1, fx: 'sparks' },
+  comet: { id: 'comet', name: 'Комета',  price: 260, body: '#000000', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#2b7bff', bell: '#ff2233', tip: '#ff2233', alpha: 1, fx: 'trail', fxKind: 'b' },
+  star:  { id: 'star',  name: 'Звёздный', price: 0, req: 'height_250', body: '#000000', line: '#ffffff', eye: '#ffffff', pupil: '#000000', collar: '#ff2233', bell: '#ffffff', tip: '#ffffff', alpha: 1, fx: 'sparks', fxKind: 'w' }
 };
 
 // Предметы магазина: расходуются по одному каждого вида на игру
 const ITEMS = {
-  extra_life: { id: 'extra_life', name: 'Запасное сердце', desc: '+1 жизнь на 1 игру: старт с 4 жизнями вместо 3', price: 25 },
-  shield:     { id: 'shield',     name: 'Щит',             desc: 'Первое касание пилы не отнимает жизнь', price: 15 },
-  magnet:     { id: 'magnet',     name: 'Магнит',          desc: 'Рыбки рядом сами летят к коту', price: 20 }
+  extra_life:    { id: 'extra_life',    name: 'Запасное сердце', desc: '+1 жизнь на 1 игру: старт с 4 жизнями вместо 3', price: 25 },
+  shield:        { id: 'shield',        name: 'Щит',              desc: 'Первое касание пилы не отнимает жизнь', price: 15 },
+  magnet:        { id: 'magnet',        name: 'Магнит',           desc: 'Рыбки рядом сами летят к коту', price: 20 },
+  second_chance: { id: 'second_chance', name: 'Второй шанс',      desc: 'Смертельное падение или удар оставляет 1 жизнь', price: 30 },
+  slowmo:        { id: 'slowmo',        name: 'Замедление',       desc: 'После первого удара время замедляется на 4 сек', price: 25 },
+  headstart:     { id: 'headstart',     name: 'Фора +10 м',       desc: 'Старт забега сразу с отметки 10 м', price: 30 }
 };
-const ITEM_ORDER = ['extra_life', 'shield', 'magnet'];
+const ITEM_ORDER = ['extra_life', 'shield', 'magnet', 'second_chance', 'slowmo', 'headstart'];
+
+// Постоянные улучшения: покупаются уровнями, действуют всегда
+const UPGRADES = {
+  magnet_start: { id: 'magnet_start', name: 'Магнит на старте',  desc: 'Магнит работает первые 5 сек забега за каждый уровень', max: 2, prices: [40, 90] },
+  fish_bonus:   { id: 'fish_bonus',   name: '+5% рыбок',         desc: 'Каждая рыбка с шансом 5% за уровень даёт ещё одну', max: 4, prices: [50, 90, 140, 200] },
+  heart_chance: { id: 'heart_chance', name: 'Шанс сердечка',     desc: 'Сердечки выпадают чаще: +8% к шансу за уровень', max: 2, prices: [60, 110] },
+  discount:     { id: 'discount',     name: 'Скидка в магазине', desc: 'Предметы на игру дешевле на 10% за уровень', max: 3, prices: [70, 130, 200] }
+};
+const UPGRADE_ORDER = ['magnet_start', 'fish_bonus', 'heart_chance', 'discount'];
+
+const THEME_ORDER = ['classic', 'night', 'crimson', 'void'];
+const THEMES = {
+  classic: { id: 'classic', name: 'Классика', price: 0,   wall: '#ffffff', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#ffffff' },
+  night:   { id: 'night',   name: 'Ночь',     price: 60,  wall: '#2b7bff', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#2b7bff' },
+  crimson: { id: 'crimson', name: 'Алый',     price: 100, wall: '#ff2233', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#ff2233' },
+  void:    { id: 'void',    name: 'Пустота',  price: 150, wall: '#000000', mortar: '#ffffff', edge: '#ffffff', stars: '#2b7bff', lines: '#2b7bff' }
+};
+
+const DIFF_ORDER = ['easy', 'normal', 'hard'];
+const DIFFS = {
+  easy:   { id: 'easy',   name: 'Спокойная', diffMul: 0.72 },
+  normal: { id: 'normal', name: 'Обычная',   diffMul: 1 },
+  hard:   { id: 'hard',   name: 'Хардкор',   diffMul: 1.22 }
+};
+
+const BONUS_TYPES = ['star', 'rocket', 'x2'];
+
+const DAILY_POOL = [
+  { id: 'fish30',   metric: 'fish',   goal: 30,  reward: 15, text: 'Собери 30 рыбок' },
+  { id: 'fish60',   metric: 'fish',   goal: 60,  reward: 25, text: 'Собери 60 рыбок' },
+  { id: 'height80', metric: 'height', goal: 80,  reward: 15, text: 'Поднимись на 80 м' },
+  { id: 'height150', metric: 'height', goal: 150, reward: 25, text: 'Поднимись на 150 м' },
+  { id: 'combo5',   metric: 'combo',  goal: 5,   reward: 20, text: 'Собери комбо из 5 рыбок' },
+  { id: 'runs3',    metric: 'runs',   goal: 3,   reward: 10, text: 'Сыграй 3 забега' },
+  { id: 'trial1',   metric: 'trial',  goal: 1,   reward: 20, text: 'Пройди испытание' },
+  { id: 'bonus3',   metric: 'bonus',  goal: 3,   reward: 15, text: 'Собери 3 бонуса' }
+];
+const DAILY_BY_ID = {};
+for (let i = 0; i < DAILY_POOL.length; i++) DAILY_BY_ID[DAILY_POOL[i].id] = DAILY_POOL[i];
+
+const ACHIEVEMENTS = [
+  { id: 'height_100',  name: 'Сотка',              desc: 'Подняться на 100 м', reward: 20, check: function () { return profile.best >= 100; } },
+  { id: 'height_250',  name: 'Высотник',           desc: 'Подняться на 250 м', reward: 40, skin: 'star', check: function () { return profile.best >= 250; } },
+  { id: 'height_500',  name: 'Покоритель небес',   desc: 'Подняться на 500 м', reward: 80, check: function () { return profile.best >= 500; } },
+  { id: 'fish_100',    name: 'Рыболов',            desc: 'Собрать 100 рыбок за всё время', reward: 30, check: function () { return profile.stats.fishTotal >= 100; } },
+  { id: 'combo_10',    name: 'Комбо-мастер',       desc: 'Собрать 10 рыбок подряд без урона', reward: 30, check: function () { return profile.stats.maxCombo >= 10; } },
+  { id: 'trial_5',     name: 'Испытатель',         desc: 'Пройти 5 испытаний', reward: 30, check: function () { return profile.stats.trials >= 5; } },
+  { id: 'runs_20',     name: 'Ветеран',            desc: 'Сыграть 20 забегов', reward: 25, check: function () { return profile.stats.runs >= 20; } },
+  { id: 'all_skins',   name: 'Модник',             desc: 'Собрать все скины', reward: 50, check: function () { return SKIN_ORDER.every(function (k) { return profile.owned.indexOf(k) >= 0; }); } },
+  { id: 'daily_7',     name: 'Неделя подряд',      desc: 'Заходить в игру 7 дней подряд', reward: 50, check: function () { return (profile.daily && profile.daily.streak || 0) >= 7; } }
+];
+const ACH_BY_ID = {};
+for (let i = 0; i < ACHIEVEMENTS.length; i++) ACH_BY_ID[ACHIEVEMENTS[i].id] = ACHIEVEMENTS[i];
 
 /* ==================== 2. DOM И ХОЛСТ ==================== */
 const container = document.getElementById('game');
@@ -302,6 +464,26 @@ const viewShop = document.getElementById('viewShop');
 const itemsEl = document.getElementById('items');
 const equippedEl = document.getElementById('equipped');
 const fishBalShopEl = document.getElementById('fishBalShop');
+const tabRewards = document.getElementById('tabRewards');
+const tabSettings = document.getElementById('tabSettings');
+const viewRewards = document.getElementById('viewRewards');
+const viewSettings = document.getElementById('viewSettings');
+const themesEl = document.getElementById('themes');
+const upgradesEl = document.getElementById('upgrades');
+const dailyBonusBtn = document.getElementById('dailyBonusBtn');
+const dailyBonusTitle = document.getElementById('dailyBonusTitle');
+const dailyBonusDesc = document.getElementById('dailyBonusDesc');
+const dailyBonusPrice = document.getElementById('dailyBonusPrice');
+const dailyTasksEl = document.getElementById('dailyTasks');
+const achListEl = document.getElementById('achList');
+const diffSegEl = document.getElementById('diffSeg');
+const musicToggle = document.getElementById('musicToggle');
+const leftyToggle = document.getElementById('leftyToggle');
+const shareBtn = document.getElementById('shareBtn');
+const shareScoreBtn = document.getElementById('shareScoreBtn');
+const statsBoxEl = document.getElementById('statsBox');
+const toastEl = document.getElementById('toast');
+const fishBalRewardsEl = document.getElementById('fishBalRewards');
 
 let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
 // Безопасные зоны iPhone: вырез/«шапка» сверху, home indicator снизу, вырезы в ландшафте
@@ -374,7 +556,22 @@ function Y(wy) {
 
 /* ==================== 3. ПРОФИЛЬ (localStorage) ==================== */
 const STORE_KEY = 'kotklubok_v1';
-let profile = { best: 0, fish: 0, skin: 'black', owned: ['black'], muted: false, items: { extra_life: 0, shield: 0, magnet: 0 } };
+const ITEM_IDS = ['extra_life', 'shield', 'magnet', 'second_chance', 'slowmo', 'headstart'];
+const UPGRADE_IDS = ['magnet_start', 'fish_bonus', 'heart_chance', 'discount'];
+
+function freshProfile() {
+  return {
+    best: 0, fish: 0, skin: 'black', owned: ['black'], muted: false, music: true,
+    items: { extra_life: 0, shield: 0, magnet: 0, second_chance: 0, slowmo: 0, headstart: 0 },
+    upgrades: { magnet_start: 0, fish_bonus: 0, heart_chance: 0, discount: 0 },
+    themes: ['classic'], theme: 'classic',
+    settings: { difficulty: 'normal', lefty: false },
+    stats: { runs: 0, fishTotal: 0, maxCombo: 0, trials: 0 },
+    achievements: {},
+    daily: { day: '', streak: 0, tasks: [], bonusClaimed: false }
+  };
+}
+let profile = freshProfile();
 
 function loadProfile() {
   try {
@@ -382,19 +579,54 @@ function loadProfile() {
     if (!raw) return;
     const d = JSON.parse(raw);
     if (!d || typeof d !== 'object') return;
-    profile.best = Math.max(0, Math.floor(Number(d.best) || 0));
-    profile.fish = Math.max(0, Math.floor(Number(d.fish) || 0));
-    profile.owned = Array.isArray(d.owned) ? d.owned.filter(function (k) { return !!SKINS[k]; }) : [];
-    if (profile.owned.indexOf('black') < 0) profile.owned.unshift('black');
-    profile.skin = (typeof d.skin === 'string' && profile.owned.indexOf(d.skin) >= 0) ? d.skin : 'black';
-    profile.muted = !!d.muted;
-    profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+    const p = freshProfile();
+    p.best = Math.max(0, Math.floor(Number(d.best) || 0));
+    p.fish = Math.max(0, Math.floor(Number(d.fish) || 0));
+    p.owned = Array.isArray(d.owned) ? d.owned.filter(function (k) { return !!SKINS[k]; }) : [];
+    if (p.owned.indexOf('black') < 0) p.owned.unshift('black');
+    p.skin = (typeof d.skin === 'string' && p.owned.indexOf(d.skin) >= 0) ? d.skin : 'black';
+    p.muted = !!d.muted;
+    p.music = d.music !== false;
     if (d.items && typeof d.items === 'object') {
-      for (let i = 0; i < ITEM_ORDER.length; i++) {
-        const k = ITEM_ORDER[i];
-        profile.items[k] = Math.max(0, Math.floor(Number(d.items[k]) || 0));
+      for (let i = 0; i < ITEM_IDS.length; i++) {
+        const k = ITEM_IDS[i];
+        p.items[k] = Math.max(0, Math.floor(Number(d.items[k]) || 0));
       }
     }
+    if (d.upgrades && typeof d.upgrades === 'object') {
+      for (let i = 0; i < UPGRADE_IDS.length; i++) {
+        const k = UPGRADE_IDS[i];
+        p.upgrades[k] = Math.max(0, Math.min(UPGRADES[k].max, Math.floor(Number(d.upgrades[k]) || 0)));
+      }
+    }
+    p.themes = Array.isArray(d.themes) ? d.themes.filter(function (k) { return !!THEMES[k]; }) : [];
+    if (p.themes.indexOf('classic') < 0) p.themes.unshift('classic');
+    p.theme = (typeof d.theme === 'string' && p.themes.indexOf(d.theme) >= 0) ? d.theme : 'classic';
+    if (d.settings && typeof d.settings === 'object') {
+      p.settings.difficulty = DIFFS[d.settings.difficulty] ? d.settings.difficulty : 'normal';
+      p.settings.lefty = !!d.settings.lefty;
+    }
+    if (d.stats && typeof d.stats === 'object') {
+      p.stats.runs = Math.max(0, Math.floor(Number(d.stats.runs) || 0));
+      p.stats.fishTotal = Math.max(0, Math.floor(Number(d.stats.fishTotal) || 0));
+      p.stats.maxCombo = Math.max(0, Math.floor(Number(d.stats.maxCombo) || 0));
+      p.stats.trials = Math.max(0, Math.floor(Number(d.stats.trials) || 0));
+    }
+    if (d.achievements && typeof d.achievements === 'object') {
+      for (const k in d.achievements) { if (d.achievements[k] && ACH_BY_ID[k]) p.achievements[k] = true; }
+    }
+    if (d.daily && typeof d.daily === 'object') {
+      p.daily.day = typeof d.daily.day === 'string' ? d.daily.day : '';
+      p.daily.streak = Math.max(0, Math.floor(Number(d.daily.streak) || 0));
+      p.daily.bonusClaimed = !!d.daily.bonusClaimed;
+      if (Array.isArray(d.daily.tasks)) {
+        p.daily.tasks = d.daily.tasks.filter(function (t) { return t && DAILY_BY_ID[t.id]; }).map(function (t) {
+          const def = DAILY_BY_ID[t.id];
+          return { id: def.id, progress: Math.max(0, Math.min(def.goal, Math.floor(Number(t.progress) || 0))), claimed: !!t.claimed };
+        });
+      }
+    }
+    profile = p;
   } catch (e) { /* хранилище недоступно — играем без сохранения */ }
 }
 function saveProfile() {
@@ -506,6 +738,32 @@ function sfxCrumble() {
 // лазер включается
 function sfxLaser() { tone8('square', 520, 320, 0.09, 0.035, 0); }
 
+// бонус на уровне (звезда / рыбка ×2)
+function sfxBonus() { seq8('square', [659, 880, 1109, 1319], 0.05, 0.07); }
+
+// ракета: восходящий свист
+function sfxRocket() {
+  tone8('square', 220, 1400, 0.28, 0.07, 0);
+  tone8('triangle', 110, 880, 0.3, 0.08, 0);
+}
+
+// старт испытания
+function sfxTrial() { seq8('square', [523, 523, 698, 880], 0.09, 0.07); }
+
+// 8-битная фоновая музыка (синтез, без файлов)
+const MUSIC_LEAD = [523, 0, 659, 784, 880, 0, 784, 659, 523, 0, 587, 659, 698, 0, 659, 587, 523, 0, 659, 784, 880, 0, 988, 880, 784, 659, 587, 523, 440, 0, 523, 0];
+const MUSIC_BASS = [131, 0, 0, 0, 196, 0, 0, 0, 131, 0, 0, 0, 220, 0, 0, 0, 110, 0, 0, 0, 175, 0, 0, 0, 131, 0, 0, 0, 196, 0, 0, 0];
+let musicStep = 0;
+function musicTick() {
+  if (!profile.music || !audioCtx || audioCtx.state !== 'running' || profile.muted) return;
+  if (state === 'paused' || state === 'gameover') return;
+  const f = MUSIC_LEAD[musicStep], b = MUSIC_BASS[musicStep];
+  if (f) tone8('square', f, f, 0.16, 0.022, 0);
+  if (b) tone8('triangle', b, b, 0.38, 0.05, 0);
+  musicStep = (musicStep + 1) % 32;
+}
+setInterval(musicTick, 180);
+
 function applyMuteUI() {
   muteBtn.textContent = profile.muted ? 'Звук: выкл' : 'Звук: вкл';
   muteBtn.classList.toggle('off', profile.muted);
@@ -529,10 +787,21 @@ let lives = START_LIVES;
 let maxLives = START_LIVES; // максимум жизней в текущей игре: 3 или 4 (с «Запасным сердцем»)
 let runShield = false;      // щит из магазина активен в этой игре
 let runMagnet = false;      // магнит из магазина активен в этой игре
+let runSecondChance = false;// «Второй шанс» активен в этой игре
+let runSlowmo = false;      // «Замедление» активно в этой игре
+let runHeadstart = false;   // «Фора +10 м» активна в этой игре
 let invuln = 0;
 let flashT = 0;
+let starT = 0;              // неуязвимость «Звезда»
+let rocketT = 0;            // рывок «Ракета»
+let x2T = 0;                // рыбки ×2
+let magnetT = 0;            // магнит на старте (улучшение)
+let slowmoT = 0;            // замедление времени (реальные секунды)
+let combo = 0;              // серия собранных рыбок без урона
+let skinFxT = 0;
 let genY = 5.4;
 let rowsSinceHeart = 0;
+let rowsSinceBonus = 0;
 let lastAlertT = -10;
 let lastHitSoundT = -10;
 let cullT = 0;
@@ -543,6 +812,10 @@ let lasers = [];
 let fishes = [];
 let hearts = [];
 let particles = [];
+let winds = [];
+let bonuses = [];
+let trial = { active: false, done: false, failed: false, announced: false, rowsLeft: 0, rowIdx: 0, startY: 0, endY: 0, index: 0, nextY: 100 };
+let banner = { text: '', sub: '', t: 0 };
 
 const cat = {
   x: 0, y: 1.02, vx: 0, vy: 0,
@@ -554,7 +827,8 @@ const cat = {
 };
 
 function difficultyAt(y) {
-  return Math.max(0, Math.min(1, y / 380));
+  const dm = (DIFFS[profile.settings.difficulty] || DIFFS.normal).diffMul;
+  return Math.max(0, Math.min(1, (y / 380) * dm));
 }
 
 function resetCat() {
@@ -574,9 +848,14 @@ function resetWorld() {
   fishes = [];
   hearts = [];
   particles = [];
+  winds = [];
+  bonuses = [];
+  trial = { active: false, done: false, failed: false, announced: false, rowsLeft: 0, rowIdx: 0, startY: 0, endY: 0, index: 0, nextY: 100 };
+  banner = { text: '', sub: '', t: 0 };
   camBottom = 1.4 - viewH / 2;
   genY = 5.4;
   rowsSinceHeart = 0;
+  rowsSinceBonus = 0;
   cullT = 0;
   generateUpTo(camBottom + viewH + 26);
 }
@@ -589,7 +868,7 @@ function rowSpacing(diff) {
 function makeSaw(y, dy, diff) {
   const r3 = Math.random();
   const spinSign = Math.random() < 0.5 ? -1 : 1;
-  if (r3 < 0.4) {
+  if (r3 < 0.38) {
     // статическая вращающаяся пила
     const r = 0.82 + Math.random() * 0.22;
     const maxX = SHAFT_HALF - r - 0.15;
@@ -600,7 +879,7 @@ function makeSaw(y, dy, diff) {
       spinV: spinSign * (3.6 + 2.6 * diff + Math.random() * 1.4),
       alerted: false, nearTop: false
     };
-  } else if (r3 < 0.74) {
+  } else if (r3 < 0.68) {
     // пила, ездящая по горизонтали
     const r = 0.76 + Math.random() * 0.2;
     const lo = -SHAFT_HALF + r + 0.25;
@@ -618,7 +897,7 @@ function makeSaw(y, dy, diff) {
       spinV: spinSign * (4.5 + Math.random() * 2),
       alerted: false, nearTop: false
     };
-  } else {
+  } else if (r3 < 0.86) {
     // пила на цепи (маятник)
     const r = 0.78 + Math.random() * 0.16;
     const L = 2.15 + Math.random() * 0.85 + 0.2 * diff;
@@ -639,6 +918,21 @@ function makeSaw(y, dy, diff) {
       spinV: spinSign * (4.2 + Math.random() * 2),
       alerted: false, nearTop: false
     };
+  } else {
+    // пила-бумеранг: летает вверх-вниз по вертикали
+    const r = 0.74 + Math.random() * 0.2;
+    const baseY = y + dy * 0.66;
+    const amp = 0.9 + Math.random() * 0.8 + 0.25 * diff;
+    const minY = baseY - amp, maxY = baseY + amp;
+    return {
+      type: 'v', x: (Math.random() * 2 - 1) * (SHAFT_HALF - r - 0.2),
+      y: minY + Math.random() * (maxY - minY), r: r,
+      minY: minY, maxY: maxY, dir: Math.random() < 0.5 ? -1 : 1,
+      speed: 1.5 + 1.9 * diff + Math.random() * 0.5,
+      spin: Math.random() * TAU,
+      spinV: spinSign * (4.8 + Math.random() * 2.2),
+      alerted: false, nearTop: false
+    };
   }
 }
 
@@ -657,10 +951,77 @@ function makeLaser(y, dy, diff) {
   };
 }
 
+// Вертикальный лазер: пересекает проход сверху вниз
+function makeVLaser(y, dy, diff) {
+  const len = 3.2 + Math.random() * 1.0;
+  const maxC = SHAFT_HALF - 0.7;
+  const x = (Math.random() * 2 - 1) * maxC;
+  const onT = Math.max(0.8, 1.1 - 0.18 * diff);
+  const offT = 1.25 + Math.random() * 0.5;
+  return {
+    vert: true, x: x, y: y + dy * 0.5, h: len, w: 0,
+    onT: onT, offT: offT, phase: Math.random() * (onT + offT),
+    active: false, warn: false, wasActive: false,
+    alerted: false, nearTop: false
+  };
+}
+
+// Опасность испытания (3 ряда: широкий лазер, быстрая пила, быстрый маятник)
+function makeTrialHazard(y, dy, diff, idx) {
+  if (idx === 0) {
+    const onT = 0.85, offT = 1.55 + Math.random() * 0.25;
+    return {
+      laser: {
+        x: 0, y: y + dy * 0.62, w: 7.8, onT: onT, offT: offT,
+        phase: Math.random() * 0.4, active: false, warn: false, wasActive: false,
+        alerted: false, nearTop: false, trial: true
+      }
+    };
+  }
+  if (idx === 1) {
+    const r = 0.7 + Math.random() * 0.08;
+    const lo = -SHAFT_HALF + r + 0.25, hi = SHAFT_HALF - r - 0.25;
+    return {
+      saw: {
+        type: 'h', x: lo + Math.random() * (hi - lo), y: y + dy * 0.62, r: r,
+        minX: lo, maxX: hi, dir: Math.random() < 0.5 ? -1 : 1,
+        speed: 2.4 + 1.3 * diff + Math.random() * 0.4,
+        spin: 0, spinV: 8, alerted: false, nearTop: false, trial: true
+      }
+    };
+  }
+  const r = 0.76 + Math.random() * 0.08;
+  const L = 2.4 + Math.random() * 0.5;
+  const amp = 0.75 + 0.12 * Math.min(1, diff + 0.3);
+  const ax = (Math.random() * 2 - 1) * 1.5;
+  const ay = y + dy * 0.66 + L;
+  const phase = Math.random() * TAU;
+  const sw = amp * Math.sin(phase);
+  return {
+    saw: {
+      type: 'c', ax: ax, ay: ay, L: L, amp: amp, freq: 1.5 + 0.5 * diff, phase: phase, t: 0,
+      x: ax + Math.sin(sw) * L, y: ay - Math.cos(sw) * L, r: r,
+      spin: 0, spinV: 9, alerted: false, nearTop: false, trial: true
+    }
+  };
+}
+
 function genRow(y) {
   const diff = difficultyAt(y);
   const dy = rowSpacing(diff);
   genY = y + dy;
+
+  // --- испытания каждые 100 м: три ряда подряд ---
+  let inTrial = false;
+  if (y > 60) {
+    if (trial.rowsLeft > 0) {
+      inTrial = true; trial.rowIdx++; trial.rowsLeft--;
+    } else if (y >= trial.nextY) {
+      trial.active = true; trial.done = false; trial.failed = false; trial.announced = false;
+      trial.rowsLeft = 2; trial.rowIdx = 0; trial.index++; trial.startY = y; trial.nextY += 100;
+      inTrial = true;
+    }
+  }
 
   // --- платформа (слева, справа или по центру) ---
   const base = 4.6 - 1.8 * diff;
@@ -680,9 +1041,9 @@ function genRow(y) {
     p = { x: cx - cw / 2, y: y, w: cw, h: 0.8, side: 0 };
   }
 
-  // --- разнообразие платформ: обычная, пружинная, движущаяся, хрупкая ---
+  // --- разнообразие платформ: обычная, пружинная, движущаяся, лифт, пресс, хрупкая ---
   p.kind = 'normal';
-  if (y > 12) {
+  if (!inTrial && y > 12) {
     const kr = Math.random();
     if (kr < 0.11 + 0.03 * diff) {
       p.kind = 'bounce'; // пружинная — подбрасывает высоко вверх
@@ -702,19 +1063,50 @@ function genRow(y) {
         p.dx = 0;
         p.x = p.baseX + Math.sin(p.phase) * p.amp - p.w / 2;
       }
+    } else if (kr < 0.31 + 0.09 * diff) {
+      // вертикальный лифт: ездит вверх-вниз
+      p.kind = 'lift';
+      p.baseY = p.y;
+      p.amp = Math.min(1.6, 0.9 + Math.random() * 0.7 + 0.15 * diff);
+      p.freq = 0.7 + Math.random() * 0.5 + 0.25 * diff;
+      p.phase = Math.random() * TAU;
+      p.dy = 0;
+      p.y = p.baseY + Math.sin(p.phase) * p.amp;
     } else if (kr < 0.37 + 0.11 * diff) {
+      // пресс: давит сверху, снизу шипы
+      p.kind = 'press';
+      p.spikes = true;
+      p.w = Math.min(Math.max(p.w, 2.2), 3.6);
+      if (p.side === -1) p.x = -SHAFT_HALF; else if (p.side === 1) p.x = SHAFT_HALF - p.w;
+      p.baseY = p.y;
+      p.amp = Math.min(1.3, 0.8 + Math.random() * 0.5 + 0.15 * diff);
+      p.freq = 0.8 + Math.random() * 0.5 + 0.3 * diff;
+      p.phase = Math.random() * TAU;
+      p.dy = 0;
+      p.y = p.baseY + Math.sin(p.phase) * p.amp;
+    } else if (kr < 0.44 + 0.12 * diff) {
       p.kind = 'crumble'; // хрупкая — ломается после касания
       p.h = 0.62;
+    }
+    // шипы под платформой
+    if ((p.kind === 'normal' || p.kind === 'move' || p.kind === 'lift') && !p.spikes && y > 30 && Math.random() < 0.09 + 0.07 * diff) {
+      p.spikes = true;
     }
   }
   platforms.push(p);
 
-  // --- опасности в промежутке до следующей платформы: пила или лазер ---
+  // --- опасности в промежутке до следующей платформы: пила, лазер, вертикальный лазер ---
   const isWarmup = y < 16;
-  let saw = null, laser = null;
-  const sawProb = isWarmup ? 0 : (0.24 + 0.48 * diff);
-  const laserProb = (isWarmup || p.kind === 'bounce') ? 0 : (0.10 + 0.17 * diff);
-  if (!isWarmup && y > 10) {
+  let saw = null, laser = null, vlaser = null;
+  if (inTrial) {
+    const th = makeTrialHazard(y, dy, diff, trial.rowIdx);
+    if (th.saw) { saw = th.saw; saws.push(saw); }
+    else { laser = th.laser; lasers.push(laser); }
+    if (trial.rowIdx >= 2) trial.endY = y + dy;
+  } else if (!isWarmup && y > 10) {
+    const sawProb = 0.24 + 0.48 * diff;
+    const laserProb = (p.kind === 'bounce' || p.kind === 'press') ? 0 : (0.10 + 0.17 * diff);
+    const vlaserProb = (p.kind === 'bounce' || p.kind === 'press' || y < 45) ? 0 : (0.05 + 0.10 * diff);
     const hr = Math.random();
     if (hr < sawProb) {
       saw = makeSaw(y, dy, diff);
@@ -722,6 +1114,9 @@ function genRow(y) {
     } else if (hr < sawProb + laserProb) {
       laser = makeLaser(y, dy, diff);
       lasers.push(laser);
+    } else if (hr < sawProb + laserProb + vlaserProb) {
+      vlaser = makeVLaser(y, dy, diff);
+      lasers.push(vlaser);
     }
   }
 
@@ -736,6 +1131,7 @@ function genRow(y) {
         else if (Math.abs(fx - saw.x) < 1.5) bad = true;
       }
       if (laser && Math.abs(fx - laser.x) < laser.w / 2 + 1.1) bad = true;
+      if (vlaser && Math.abs(fx - vlaser.x) < 1.1) bad = true;
       if (!bad) break;
       fx = (Math.random() * 2 - 1) * 3.5;
     }
@@ -750,9 +1146,38 @@ function genRow(y) {
     }
   }
 
+  // --- бонусы на уровне: звезда, ракета, рыбки ×2 ---
+  if (!inTrial) {
+    rowsSinceBonus++;
+    if (y > 26 && rowsSinceBonus >= 6 && Math.random() < 0.55) {
+      rowsSinceBonus = 0;
+      const bt = BONUS_TYPES[Math.floor(Math.random() * BONUS_TYPES.length)];
+      let bx = (Math.random() * 2 - 1) * 3.4;
+      for (let tries = 0; tries < 8; tries++) {
+        let bad = false;
+        if (saw) {
+          if (saw.type === 'c') { if (Math.abs(bx - saw.ax) < 1.5) bad = true; }
+          else if (Math.abs(bx - saw.x) < 1.5) bad = true;
+        }
+        if (laser && Math.abs(bx - laser.x) < laser.w / 2 + 1.0) bad = true;
+        if (vlaser && Math.abs(bx - vlaser.x) < 1.2) bad = true;
+        if (!bad) break;
+        bx = (Math.random() * 2 - 1) * 3.4;
+      }
+      bonuses.push({ type: bt, x: bx, y: y + dy * 0.5, phase: Math.random() * TAU, taken: false });
+    }
+  }
+
+  // --- потоки воздуха (поднимают кота вверх) ---
+  if (!inTrial && !saw && !laser && !vlaser && y > 24 && Math.random() < 0.16 + 0.04 * diff) {
+    const ww = 2.8 + Math.random() * 1.6;
+    const wcx = (Math.random() * 2 - 1) * Math.max(0.4, SHAFT_HALF - ww / 2 - 0.3);
+    winds.push({ x: wcx, y: y + dy * 0.52, w: ww, h: 3.2 + Math.random() * 0.9, phase: Math.random() * TAU });
+  }
+
   // --- редкое сердечко ---
   rowsSinceHeart++;
-  if (y > 14 && rowsSinceHeart >= 12 && Math.random() < 0.45) {
+  if (!inTrial && y > 14 && rowsSinceHeart >= 12 && Math.random() < 0.45 + 0.08 * upgLevel('heart_chance')) {
     rowsSinceHeart = 0;
     hearts.push({
       x: (Math.random() * 2 - 1) * 3.0,
@@ -882,6 +1307,14 @@ function collidePlatform(p) {
   const vt = cat.vx * tx + cat.vy * ty;
   const topHit = ny > 0.72;
 
+  // Шипы под платформой бьют при касании снизу
+  if (!topHit && ny < -0.7 && p.spikes && state === 'playing') {
+    if (invuln <= 0 && starT <= 0 && rocketT <= 0) {
+      hitHazard(Math.abs(nx) > 0.25 ? nx : 0);
+      return;
+    }
+  }
+
   // Пружинная платформа: мощный отскок вверх
   if (topHit && p.kind === 'bounce') {
     cat.onGround = false;
@@ -921,14 +1354,23 @@ function collidePlatform(p) {
 }
 
 function simulateCat(dt) {
-  // Гравитация
-  cat.vy -= GRAVITY * dt;
+  // Гравитация (во время рывка «Ракета» почти не действует)
+  cat.vy -= (rocketT > 0 ? GRAVITY * 0.15 : GRAVITY) * dt;
   if (cat.bounceBoost > 0) cat.bounceBoost = Math.max(0, cat.bounceBoost - dt);
+  // Потоки воздуха: поднимают кота вверх
+  if (state === 'playing' && winds.length) {
+    for (let wi = 0; wi < winds.length; wi++) {
+      const w = winds[wi];
+      if (Math.abs(cat.x - w.x) < w.w / 2 + 0.25 && Math.abs(cat.y - w.y) < w.h / 2 + 0.25) {
+        if (cat.vy < 9.5) cat.vy = Math.min(9.5, cat.vy + 48 * dt);
+      }
+    }
+  }
   // Лёгкое сопротивление воздуха
   cat.vx *= (1 - 0.1 * dt);
   // Ограничение максимальной скорости (сразу после пружины — чуть выше)
   const sp = Math.hypot(cat.vx, cat.vy);
-  const maxSp = cat.bounceBoost > 0 ? 27 : MAX_SPEED;
+  const maxSp = (cat.bounceBoost > 0 || rocketT > 0) ? 27 : MAX_SPEED;
   if (sp > maxSp) {
     const k = maxSp / sp;
     cat.vx *= k; cat.vy *= k;
@@ -1042,12 +1484,30 @@ function updateCamera(dt) {
   if (camBottom + viewH < topLimit) camBottom = topLimit - viewH;
 }
 
-function loseLifeFromSaw() {
+function loseLifeCore() {
   sfxDamage();
   flashT = 0.35;
   lives--;
   invuln = INVULN_TIME;
   if (lives <= 0) gameOver();
+}
+
+// Общий урон: сброс комбо, провал испытания, замедление и «Второй шанс»
+function takeDamage() {
+  combo = 0;
+  if (trial.active && !trial.done) trial.failed = true;
+  if (runSlowmo) { runSlowmo = false; slowmoT = 4; }
+  if (lives <= 1 && runSecondChance) {
+    runSecondChance = false;
+    invuln = 2.5;
+    flashT = 0.25;
+    sfxShield();
+    spawnBurst(cat.x, cat.y, 18, 'b', 0, 1.5);
+    spawnBurst(cat.x, cat.y, 8, 'w', 0, 1.5);
+    showToast('Второй шанс спас!');
+    return;
+  }
+  loseLifeCore();
 }
 
 function hitHazard(nx) {
@@ -1063,12 +1523,12 @@ function hitHazard(nx) {
     sfxShield();
   } else {
     spawnBurst(cat.x, cat.y, 14, 'r', nx * 2, -1.5);
-    loseLifeFromSaw();
+    takeDamage();
   }
 }
 
 function checkSawCollision() {
-  if (invuln > 0) return;
+  if (invuln > 0 || starT > 0 || rocketT > 0) return;
   for (let i = 0; i < saws.length; i++) {
     const s = saws[i];
     const dx = cat.x - s.x, dy = cat.y - s.y;
@@ -1082,36 +1542,38 @@ function checkSawCollision() {
 }
 
 function checkLaserCollision() {
-  if (invuln > 0) return;
+  if (invuln > 0 || starT > 0 || rocketT > 0) return;
   for (let i = 0; i < lasers.length; i++) {
     const l = lasers[i];
     if (!l.active) continue;
-    const hw = l.w / 2, hh = 0.1;
+    let hw, hh;
+    if (l.vert) { hw = 0.1; hh = l.h / 2; } else { hw = l.w / 2; hh = 0.1; }
     const cx = Math.max(l.x - hw, Math.min(cat.x, l.x + hw));
     const cy = Math.max(l.y - hh, Math.min(cat.y, l.y + hh));
     const dx = cat.x - cx, dy = cat.y - cy;
     if (dx * dx + dy * dy < 0.85 * 0.85) {
-      let nx = cat.x < l.x ? -1 : 1;
-      if (Math.abs(cat.x - l.x) < 0.25) nx = Math.random() < 0.5 ? -1 : 1;
+      let nx;
+      if (l.vert) {
+        nx = cat.x < l.x ? -1 : 1;
+        if (Math.abs(cat.x - l.x) < 0.25) nx = Math.random() < 0.5 ? -1 : 1;
+      } else {
+        nx = cat.x < l.x ? -1 : 1;
+        if (Math.abs(cat.x - l.x) < 0.25) nx = Math.random() < 0.5 ? -1 : 1;
+      }
       hitHazard(nx);
       break;
     }
   }
 }
 
-function fallDeath() {
-  if (state !== 'playing') return;
-  sfxDamage();
-  flashT = 0.35;
-  lives--;
-  if (lives <= 0) { gameOver(); return; }
-  invuln = INVULN_TIME;
+function respawnAfterFall() {
   // Респавн чуть выше нижнего края экрана
   let nx = 0, ny = camBottom + 3.8;
   for (let pass = 0; pass < 5; pass++) {
     let hit = false;
     for (let i = 0; i < platforms.length; i++) {
       const p = platforms[i];
+      if (p.dead) continue;
       if (nx > p.x - 1.1 && nx < p.x + p.w + 1.1 && ny > p.y - p.h - 1.1 && ny < p.y + 1.1) {
         ny = p.y + 1.15;
         hit = true;
@@ -1126,6 +1588,28 @@ function fallDeath() {
   sfxJump(0.4);
 }
 
+function fallDeath() {
+  if (state !== 'playing') return;
+  combo = 0;
+  if (trial.active && !trial.done) trial.failed = true;
+  if (runSlowmo) { runSlowmo = false; slowmoT = 4; }
+  if (lives <= 1 && runSecondChance) {
+    runSecondChance = false;
+    sfxShield();
+    flashT = 0.25;
+    invuln = 2.5;
+    showToast('Второй шанс спас!');
+    respawnAfterFall();
+    return;
+  }
+  sfxDamage();
+  flashT = 0.35;
+  lives--;
+  if (lives <= 0) { gameOver(); return; }
+  invuln = INVULN_TIME;
+  respawnAfterFall();
+}
+
 function checkPickups() {
   for (let i = 0; i < fishes.length; i++) {
     const f = fishes[i];
@@ -1133,7 +1617,17 @@ function checkPickups() {
     const dx = f.x - cat.x, dy = f.y - cat.y;
     if (dx * dx + dy * dy < 2.25) { // радиус 1.5
       f.alive = false;
-      profile.fish++;
+      combo++;
+      if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
+      // Комбо: серия без урона даёт множитель, бонус ×2 и улучшение «+5% рыбок» добавляют ещё
+      let gain = Math.min(3, 1 + Math.floor(combo / 5));
+      if (x2T > 0) gain *= 2;
+      if (Math.random() < 0.05 * upgLevel('fish_bonus')) gain += 1;
+      profile.fish += gain;
+      profile.stats.fishTotal += gain;
+      bumpDaily('fish', 1);
+      bumpDaily('combo', combo, true);
+      checkAchievements();
       saveProfile();
       updateBalanceUI();
       sfxFish();
@@ -1158,6 +1652,43 @@ function checkPickups() {
       spawnBurst(h.x, h.y, 6, 'b', 0, 0);
     }
   }
+  // Бонусы на уровне
+  for (let i = 0; i < bonuses.length; i++) {
+    const b = bonuses[i];
+    if (b.taken) continue;
+    const dx = b.x - cat.x, dy = b.y - cat.y;
+    if (dx * dx + dy * dy < 2.56) { // радиус 1.6
+      b.taken = true;
+      applyBonus(b);
+    }
+  }
+}
+
+function trialReward() {
+  return 15 + Math.min(6, trial.index) * 3;
+}
+
+function applyBonus(b) {
+  bumpDaily('bonus', 1);
+  if (b.type === 'star') {
+    starT = Math.max(starT, 4);
+    sfxBonus();
+    showToast('Звезда! Неуязвимость 4 сек');
+  } else if (b.type === 'rocket') {
+    cat.vy = Math.max(cat.vy, 25);
+    cat.vx *= 0.3;
+    rocketT = 0.85;
+    cat.bounceBoost = 0.6;
+    cat.wobble = 0.34; cat.wobbleV = 0; cat.wobbleAngle = Math.PI / 2;
+    sfxRocket();
+    showToast('Ракета! Рывок сквозь пилы');
+  } else if (b.type === 'x2') {
+    x2T = Math.max(x2T, 10);
+    sfxBonus();
+    showToast('Рыбки ×2 на 10 сек');
+  }
+  spawnBurst(b.x, b.y, 12, 'b', 0, 0);
+  spawnBurst(b.x, b.y, 6, 'w', 0, 0);
 }
 
 /* ==================== 8. ОБНОВЛЕНИЕ МИРА ==================== */
@@ -1186,6 +1717,15 @@ function updateEntities(dt) {
       if (state === 'playing' && cat.onGround && Math.abs(cat.y - 1 - p.y) < 0.14 && cat.x > p.x - 0.4 && cat.x < p.x + p.w + 0.4) {
         cat.x += p.dx;
       }
+    } else if (p.kind === 'lift' || p.kind === 'press') {
+      // Вертикальный лифт и пресс: платформа ездит вверх-вниз
+      const prevY = p.y;
+      const ny = p.baseY + Math.sin(gameTime * p.freq + p.phase) * p.amp;
+      p.dy = ny - prevY;
+      p.y = ny;
+      if (state === 'playing' && cat.onGround && Math.abs(cat.y - 1 - prevY) < 0.2 && cat.x > p.x - 0.4 && cat.x < p.x + p.w + 0.4) {
+        cat.y += p.dy;
+      }
     }
     if (p.breaking) {
       p.breakT -= dt;
@@ -1203,8 +1743,8 @@ function updateEntities(dt) {
     if (!f.alive) continue;
     f.x = f.baseX + Math.sin(gameTime * 1.25 + f.phase) * 0.22;
     f.y = f.baseY + Math.sin(gameTime * 1.7 + f.phase * 1.37) * 0.08;
-    // Магнит из магазина: рыбки рядом сами летят к коту
-    if (runMagnet && state === 'playing') {
+    // Магнит из магазина или на старте: рыбки рядом сами летят к коту
+    if ((runMagnet || magnetT > 0) && state === 'playing') {
       const mdx = cat.x - f.x, mdy = cat.y - f.y;
       const md2 = mdx * mdx + mdy * mdy;
       if (md2 < 14.44 && md2 > 0.0001) { // радиус 3.8
@@ -1226,6 +1766,10 @@ function updateEntities(dt) {
       s.x += s.dir * s.speed * dt;
       if (s.x >= s.maxX) { s.x = s.maxX; s.dir = -1; }
       else if (s.x <= s.minX) { s.x = s.minX; s.dir = 1; }
+    } else if (s.type === 'v') {
+      s.y += s.dir * s.speed * dt;
+      if (s.y >= s.maxY) { s.y = s.maxY; s.dir = -1; }
+      else if (s.y <= s.minY) { s.y = s.minY; s.dir = 1; }
     } else if (s.type === 'c') {
       s.t += dt;
       const sw = s.amp * Math.sin(s.t * s.freq + s.phase);
@@ -1298,6 +1842,16 @@ function cullAndPrune(dt) {
     for (let i = 0; i < hearts.length; i++) { if (hearts[i].taken || hearts[i].y < below) { need = true; break; } }
     if (need) hearts = hearts.filter(function (h) { return !h.taken && h.y >= below; });
   }
+  if (winds.length) {
+    let need = false;
+    for (let i = 0; i < winds.length; i++) { if (winds[i].y + winds[i].h / 2 < below) { need = true; break; } }
+    if (need) winds = winds.filter(function (w) { return w.y + w.h / 2 >= below; });
+  }
+  if (bonuses.length) {
+    let need = false;
+    for (let i = 0; i < bonuses.length; i++) { if (bonuses[i].taken || bonuses[i].y < below) { need = true; break; } }
+    if (need) bonuses = bonuses.filter(function (b) { return !b.taken && b.y >= below; });
+  }
 }
 
 function fixedUpdate(dt) {
@@ -1314,6 +1868,30 @@ function fixedUpdate(dt) {
     runTime += dt;
     if (invuln > 0) invuln = Math.max(0, invuln - dt);
     if (flashT > 0) flashT = Math.max(0, flashT - dt);
+    if (starT > 0) starT = Math.max(0, starT - dt);
+    if (rocketT > 0) rocketT = Math.max(0, rocketT - dt);
+    if (x2T > 0) x2T = Math.max(0, x2T - dt);
+    if (magnetT > 0) magnetT = Math.max(0, magnetT - dt);
+    if (banner.t > 0) banner.t = Math.max(0, banner.t - dt);
+    // Скины с эффектами: искры вокруг кота или шлейф позади
+    const runSkin = SKINS[profile.skin];
+    if (runSkin && runSkin.fx) {
+      skinFxT -= dt;
+      if (skinFxT <= 0) {
+        skinFxT = 0.05;
+        const kind = runSkin.fxKind || (Math.random() < 0.5 ? 'b' : 'w');
+        const trailing = runSkin.fx === 'trail';
+        particles.push({
+          x: cat.x + (Math.random() * 2 - 1) * 0.8,
+          y: cat.y + (Math.random() * 2 - 1) * 0.8,
+          vx: trailing ? (Math.random() * 2 - 1) * 0.3 : (Math.random() * 2 - 1) * 2.2,
+          vy: trailing ? 0.4 : 0.6 + Math.random() * 1.8,
+          life: 0, maxLife: 0.4 + Math.random() * 0.3,
+          size: 0.07 + Math.random() * 0.07, kind: kind
+        });
+        if (particles.length > 260) particles.splice(0, particles.length - 260);
+      }
+    }
   }
 
   simulateCat(dt);
@@ -1331,6 +1909,30 @@ function fixedUpdate(dt) {
     if (state !== 'playing') return;
     checkLaserCollision();
     if (state !== 'playing') return;
+
+    // Испытание: баннер при подходе и награда за прохождение без урона
+    if (trial.active && !trial.done) {
+      if (!trial.announced && cat.y > trial.startY - 14) {
+        trial.announced = true;
+        showBanner('ИСПЫТАНИЕ', 'Пройди без урона: +' + trialReward() + ' рыбок');
+        sfxTrial();
+      }
+      if (cat.y > trial.endY) {
+        trial.done = true; trial.active = false;
+        if (!trial.failed) {
+          const rew = trialReward();
+          profile.fish += rew;
+          profile.stats.trials++;
+          bumpDaily('trial', 1);
+          sfxHeart();
+          showToast('Испытание пройдено! +' + rew + ' рыбок');
+          checkAchievements();
+          saveProfile(); updateBalanceUI();
+        } else {
+          showToast('Испытание провалено');
+        }
+      }
+    }
 
     if (cat.y > bestY) bestY = cat.y;
     score = Math.max(0, Math.floor(bestY - 1));
@@ -1590,7 +2192,8 @@ function buildSprites() {
 
 function drawBackground() {
   const camY = camBottom + viewH / 2;
-  ctx.fillStyle = COL.white;
+  const th = THEMES[profile.theme] || THEMES.classic;
+  ctx.fillStyle = th.stars;
   for (let i = 0; i < STARS.length; i++) {
     const s = STARS[i];
     const sx = s.x * W;
@@ -1603,7 +2206,7 @@ function drawBackground() {
   ctx.globalAlpha = 1;
   // Тонкие линии параллакса — одним путём
   ctx.globalAlpha = 0.09;
-  ctx.strokeStyle = COL.white;
+  ctx.strokeStyle = th.lines;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
   for (let i = 0; i < LINES.length; i++) {
@@ -1626,20 +2229,21 @@ function drawWalls() {
   const innerR = SHAFT_HALF + 0.07;
   const bevel = 0.26; // тёмная фаска вдоль внутренней кромки (в мировых единицах)
   const lwEdge = Math.max(1.5, 0.035 * S);
+  const th = THEMES[profile.theme] || THEMES.classic;
 
-  // Ровные белые плоскости стен на всю высоту экрана
-  const xFL0 = X(worldLeft) - 2;   // левый край белой плоскости слева
-  const xFL1 = X(innerL - bevel);  // внутренняя кромка белой плоскости слева
-  const xFR0 = X(innerR + bevel);  // внутренняя кромка белой плоскости справа
-  const xFR1 = X(worldRight) + 2;  // правый край белой плоскости справа
-  ctx.fillStyle = COL.white;
+  // Плоскости стен на всю высоту экрана (цвет зависит от выбранной темы)
+  const xFL0 = X(worldLeft) - 2;   // левый край плоскости слева
+  const xFL1 = X(innerL - bevel);  // внутренняя кромка плоскости слева
+  const xFR0 = X(innerR + bevel);  // внутренняя кромка плоскости справа
+  const xFR1 = X(worldRight) + 2;  // правый край плоскости справа
+  ctx.fillStyle = th.wall;
   ctx.fillRect(xFL0, 0, xFL1 - xFL0, H);
   ctx.fillRect(xFR0, 0, xFR1 - xFR0, H);
 
   // Кирпичная текстура: ряды и вертикальные швы вразбежку, строго заподлицо (без выступов)
   const bw = 2.4, bh = 1.2; // размер кирпича в мировых единицах
   ctx.save();
-  ctx.strokeStyle = COL.black;
+  ctx.strokeStyle = th.mortar;
   ctx.lineWidth = Math.max(1, 0.022 * S);
   ctx.beginPath();
   const k0 = Math.floor(camBottom / bh) - 1;
@@ -1674,8 +2278,8 @@ function drawWalls() {
   ctx.fillRect(X(innerL - bevel), 0, bevel * S, H);
   ctx.fillRect(X(innerR), 0, bevel * S, H);
 
-  // Белые кромки на границе с шахтой
-  ctx.fillStyle = COL.white;
+  // Кромки на границе с шахтой
+  ctx.fillStyle = th.edge;
   ctx.fillRect(X(innerL) - lwEdge, 0, lwEdge, H);
   ctx.fillRect(X(innerR + bevel), 0, lwEdge, H);
 }
@@ -1764,7 +2368,101 @@ function drawPlatforms() {
       ctx.lineTo(mx + aw * 0.18, my + aw * 0.32);
       ctx.closePath(); ctx.fill();
       ctx.restore();
+    } else if (p.kind === 'lift') {
+      // Стрелка «вверх-вниз» на передней грани лифта
+      ctx.save();
+      ctx.strokeStyle = COL.black;
+      ctx.fillStyle = COL.black;
+      ctx.lineWidth = Math.max(1.4, 0.04 * S);
+      const lx = sx + sw / 2, ly = sy + sh * 0.63;
+      const al = Math.max(6, Math.min(0.2 * S, sh * 0.42));
+      const ahw = Math.max(6, Math.min(0.22 * S, sw * 0.12));
+      ctx.beginPath();
+      ctx.moveTo(lx, ly - al); ctx.lineTo(lx, ly + al);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(lx, ly - al - ahw * 0.5);
+      ctx.lineTo(lx - ahw, ly - al + ahw * 0.4);
+      ctx.lineTo(lx + ahw, ly - al + ahw * 0.4);
+      ctx.closePath(); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(lx, ly + al + ahw * 0.5);
+      ctx.lineTo(lx - ahw, ly + al - ahw * 0.4);
+      ctx.lineTo(lx + ahw, ly + al - ahw * 0.4);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else if (p.kind === 'press') {
+      // Красная предупреждающая полоса на передней грани пресса
+      ctx.save();
+      ctx.fillStyle = COL.red;
+      const bh2 = Math.max(3, sh * 0.22);
+      ctx.fillRect(sx + 0.16 * S, sy + sh * 0.36, Math.max(4, sw - 0.32 * S), bh2);
+      ctx.restore();
     }
+    if (p.spikes) {
+      // Красные шипы под нижней гранью платформы
+      const baseY = sy + sh;
+      const spikeH = Math.max(6, 0.26 * S);
+      const n = Math.max(2, Math.floor(p.w / 0.42));
+      const step = sw / n;
+      ctx.save();
+      ctx.fillStyle = COL.red;
+      ctx.strokeStyle = COL.black;
+      ctx.lineWidth = Math.max(1.2, 0.03 * S);
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      for (let k = 0; k < n; k++) {
+        const bx0 = sx + k * step + step * 0.08;
+        const bx1 = sx + (k + 1) * step - step * 0.08;
+        const bxc = (bx0 + bx1) / 2;
+        ctx.moveTo(bx0, baseY);
+        ctx.lineTo(bxc, baseY + spikeH);
+        ctx.lineTo(bx1, baseY);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
+
+// Потоки воздуха: вертикальные штрихи, летящие вверх, и синяя стрелка
+function drawWinds() {
+  const camTop = camBottom + viewH;
+  for (let i = 0; i < winds.length; i++) {
+    const w = winds[i];
+    if (w.y + w.h / 2 < camBottom - 1 || w.y - w.h / 2 > camTop + 1) continue;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+    ctx.lineWidth = Math.max(1.5, 0.035 * S);
+    ctx.lineCap = 'round';
+    const n = Math.max(4, Math.round(w.w / 0.7));
+    ctx.beginPath();
+    for (let j = 0; j < n; j++) {
+      const wx = w.x - w.w / 2 + (j + 0.5) / n * w.w + Math.sin(w.phase + j) * 0.15;
+      const t = ((gameTime * 0.75 + j * 0.31 + w.phase) % 1 + 1) % 1;
+      const wy = w.y - w.h / 2 + t * w.h;
+      ctx.moveTo(X(wx), Y(wy));
+      ctx.lineTo(X(wx), Y(wy + 0.62));
+    }
+    ctx.stroke();
+    // Синяя стрелка вверх по центру
+    const ax = X(w.x), ay = Y(w.y + Math.sin(gameTime * 3 + w.phase) * 0.2);
+    const ah = Math.max(8, 0.26 * S);
+    ctx.fillStyle = COL.blue;
+    ctx.globalAlpha = 0.75;
+    ctx.beginPath();
+    ctx.moveTo(ax, ay - ah);
+    ctx.lineTo(ax - ah * 0.62, ay);
+    ctx.lineTo(ax - ah * 0.22, ay);
+    ctx.lineTo(ax - ah * 0.22, ay + ah * 0.7);
+    ctx.lineTo(ax + ah * 0.22, ay + ah * 0.7);
+    ctx.lineTo(ax + ah * 0.22, ay);
+    ctx.lineTo(ax + ah * 0.62, ay);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 }
@@ -1833,6 +2531,68 @@ function drawHearts() {
   }
 }
 
+// Бонусы на уровне: звезда (неуязвимость), ракета (рывок), ×2 (рыбки вдвое)
+function drawBonuses() {
+  const camTop = camBottom + viewH;
+  for (let i = 0; i < bonuses.length; i++) {
+    const b = bonuses[i];
+    if (b.taken) continue;
+    if (b.y < camBottom - 2 || b.y > camTop + 2) continue;
+    const sx = X(b.x), sy = Y(b.y);
+    const pulse = 1 + 0.08 * Math.sin(gameTime * 5 + b.phase);
+    const r = 0.62 * S * pulse;
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (b.type === 'star') {
+      // Пятиконечная звезда: белая с синей обводкой
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = -Math.PI / 2 + k * Math.PI / 5;
+        const rr = (k % 2 === 0) ? r : r * 0.45;
+        const px = Math.cos(a) * rr, py = Math.sin(a) * rr;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = COL.white; ctx.fill();
+      ctx.strokeStyle = COL.blue; ctx.lineWidth = Math.max(2, 0.06 * S); ctx.lineJoin = 'round'; ctx.stroke();
+    } else if (b.type === 'rocket') {
+      // Ракета: красный нос, белый корпус, синее пламя
+      ctx.save();
+      ctx.rotate(Math.sin(gameTime * 6 + b.phase) * 0.12);
+      ctx.fillStyle = COL.red;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.15);
+      ctx.lineTo(r * 0.45, -r * 0.35);
+      ctx.lineTo(-r * 0.45, -r * 0.35);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = COL.white;
+      rrPx(ctx, -r * 0.42, -r * 0.4, r * 0.84, r * 1.1, r * 0.3);
+      ctx.fill();
+      ctx.strokeStyle = COL.black; ctx.lineWidth = Math.max(1.5, 0.045 * S); ctx.stroke();
+      ctx.fillStyle = COL.red;
+      ctx.beginPath(); ctx.moveTo(-r * 0.42, r * 0.15); ctx.lineTo(-r * 0.78, r * 0.6); ctx.lineTo(-r * 0.42, r * 0.55); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(r * 0.42, r * 0.15); ctx.lineTo(r * 0.78, r * 0.6); ctx.lineTo(r * 0.42, r * 0.55); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = COL.blue;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.26, r * 0.7);
+      ctx.lineTo(0, r * (1.15 + 0.2 * Math.sin(gameTime * 20)));
+      ctx.lineTo(r * 0.26, r * 0.7);
+      ctx.closePath(); ctx.fill();
+      ctx.restore();
+    } else {
+      // ×2: синий круг с белой надписью
+      ctx.fillStyle = COL.blue;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = COL.white; ctx.lineWidth = Math.max(2, 0.06 * S); ctx.stroke();
+      ctx.fillStyle = COL.white;
+      ctx.font = '900 ' + Math.round(r * 1.05) + 'px ' + FONT;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('×2', 0, r * 0.06);
+    }
+    ctx.restore();
+  }
+}
+
 function drawSaws() {
   const camTop = camBottom + viewH;
   for (let i = 0; i < saws.length; i++) {
@@ -1862,6 +2622,17 @@ function drawSaws() {
       ctx.lineTo(X(s.maxX), sy);
       ctx.stroke();
       ctx.restore();
+    } else if (s.type === 'v') {
+      // Пунктир вертикального маршрута пилы-бумеранга
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = Math.max(1.2, 0.028 * S);
+      ctx.setLineDash([0.14 * S, 0.14 * S]);
+      ctx.beginPath();
+      ctx.moveTo(sx, Y(s.minY));
+      ctx.lineTo(sx, Y(s.maxY));
+      ctx.stroke();
+      ctx.restore();
     }
 
     // Предупреждающее красное свечение (спрайт вместо градиента каждый кадр)
@@ -1887,8 +2658,68 @@ function drawLasers() {
   const camTop = camBottom + viewH;
   for (let i = 0; i < lasers.length; i++) {
     const l = lasers[i];
-    if (l.y < camBottom - 3 || l.y > camTop + 3) continue;
+    const lHalf = l.vert ? l.h / 2 : 0;
+    if (l.y + lHalf < camBottom - 3 || l.y - lHalf > camTop + 3) continue;
     const sx = X(l.x), sy = Y(l.y);
+    if (l.vert) {
+      // Вертикальный лазер
+      const hh = l.h * S / 2;
+      const y0 = sy - hh, y1 = sy + hh;
+      const nodeW = Math.max(14, 0.56 * S), nodeH = Math.max(8, 0.3 * S);
+      ctx.save();
+      if (l.active) {
+        ctx.globalAlpha = 0.28;
+        ctx.strokeStyle = COL.red;
+        ctx.lineWidth = Math.max(9, 0.34 * S);
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = COL.red;
+        ctx.lineWidth = Math.max(4, 0.13 * S);
+        ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
+        ctx.strokeStyle = COL.white;
+        ctx.lineWidth = Math.max(1.5, 0.045 * S);
+        ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
+      } else if (l.warn) {
+        const blink = 0.35 + 0.65 * Math.abs(Math.sin(gameTime * 22));
+        ctx.globalAlpha = blink;
+        ctx.strokeStyle = COL.red;
+        ctx.lineWidth = Math.max(1.5, 0.05 * S);
+        ctx.setLineDash([0.18 * S, 0.16 * S]);
+        ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.16;
+        ctx.strokeStyle = COL.red;
+        ctx.lineWidth = Math.max(1.2, 0.03 * S);
+        ctx.setLineDash([0.1 * S, 0.2 * S]);
+        ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+      // Излучатели сверху и снизу
+      for (let s2 = -1; s2 <= 1; s2 += 2) {
+        const ny = s2 < 0 ? y0 : y1;
+        ctx.fillStyle = COL.white;
+        rrPx(ctx, sx - nodeW / 2, ny - nodeH / 2, nodeW, nodeH, Math.min(nodeW, nodeH) * 0.25);
+        ctx.fill();
+        ctx.strokeStyle = COL.black;
+        ctx.lineWidth = Math.max(1.5, 0.04 * S);
+        ctx.stroke();
+        ctx.fillStyle = (l.active || l.warn) ? COL.red : COL.black;
+        ctx.beginPath();
+        ctx.arc(sx, ny, Math.max(2, nodeH * 0.42), 0, TAU);
+        ctx.fill();
+      }
+      if (l.nearTop || (l.y > camTop - 0.8 && l.y < camTop + 4.5)) {
+        const pulse = 0.55 + 0.45 * Math.sin(gameTime * 11 + l.phase);
+        const gr = Math.max(hh * 1.1, 0.9 * S);
+        ctx.globalAlpha = 0.3 * pulse;
+        ctx.drawImage(glowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      continue;
+    }
     const hw = l.w * S / 2;
     const x0 = sx - hw, x1 = sx + hw;
     const nodeW = Math.max(8, 0.3 * S), nodeH = Math.max(14, 0.56 * S);
@@ -1975,10 +2806,11 @@ function drawEdgeWarnings() {
   }
   for (let i = 0; i < lasers.length; i++) {
     const l = lasers[i];
-    if (l.y > camTop - 0.6 && l.y < camTop + 4.2) {
+    const lTop = l.vert ? l.y + l.h / 2 : l.y;
+    if (lTop > camTop - 0.6 && lTop < camTop + 4.2) {
       const sx = X(l.x);
       const pulse = 0.5 + 0.5 * Math.sin(gameTime * 11 + l.phase);
-      const r = Math.max(46, l.w * S * 0.7);
+      const r = l.vert ? Math.max(46, l.h * S * 0.5) : Math.max(46, l.w * S * 0.7);
       ctx.save();
       ctx.globalAlpha = 0.36 * pulse + 0.1;
       ctx.drawImage(glowSpr, sx - r, -r * 0.7, r * 2, r * 1.4);
@@ -2234,6 +3066,16 @@ function drawSkinPreview(cv, id) {
   g.fillStyle = sk.tip;
   g.beginPath(); g.arc(1.0, 0.25, 0.13, 0, TAU); g.fill();
   drawCatLocal(g, sk, 0, 0, 0.45, 0.05);
+  if (sk.fx) {
+    // Искры/шлейф эффекта скина
+    g.fillStyle = sk.fxKind === 'w' ? COL.white : COL.blue;
+    const dots = [[-0.15, -0.95, 0.11], [0.95, -0.55, 0.09], [-0.9, 0.3, 0.08], [0.3, 1.15, 0.1]];
+    for (let i = 0; i < dots.length; i++) {
+      g.beginPath();
+      g.arc(dots[i][0], dots[i][1], dots[i][2], 0, TAU);
+      g.fill();
+    }
+  }
   g.restore();
 }
 
@@ -2257,7 +3099,7 @@ function drawRunEffects() {
     ctx.stroke();
     ctx.restore();
   }
-  if (runMagnet) {
+  if (runMagnet || magnetT > 0) {
     // Пунктирное кольцо притяжения рыбок
     ctx.save();
     ctx.strokeStyle = COL.blue;
@@ -2266,6 +3108,39 @@ function drawRunEffects() {
     ctx.globalAlpha = 0.3 + 0.12 * Math.sin(gameTime * 3);
     ctx.beginPath();
     ctx.arc(cx, cy, 3.8 * S, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (starT > 0) {
+    // Звезда: белое кольцо и вращающийся синий пунктир
+    ctx.save();
+    ctx.strokeStyle = COL.white;
+    ctx.lineWidth = Math.max(2, 0.07 * S);
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(gameTime * 10);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.5 * S, 0, TAU);
+    ctx.stroke();
+    ctx.strokeStyle = COL.blue;
+    ctx.lineWidth = Math.max(1.5, 0.045 * S);
+    ctx.setLineDash([0.2 * S, 0.25 * S]);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.75 * S, gameTime * 2, gameTime * 2 + TAU);
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (rocketT > 0) {
+    // Ракета: красные кольца и подъёмная тяга
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = COL.red;
+    ctx.lineWidth = Math.max(2, 0.08 * S);
+    ctx.beginPath();
+    ctx.arc(cx, cy, 1.35 * S, 0, TAU);
+    ctx.stroke();
+    ctx.globalAlpha = 0.35;
+    ctx.lineWidth = Math.max(1.5, 0.05 * S);
+    ctx.beginPath();
+    ctx.arc(cx, cy - 0.2 * S, 1.7 * S, 0, TAU);
     ctx.stroke();
     ctx.restore();
   }
@@ -2334,6 +3209,27 @@ function drawHUD() {
   ctx.fillStyle = COL.white;
   ctx.fillText(scoreText, xLeft, topY);
 
+  // Строка статусов под счётом: комбо, бонусы, замедление
+  const statParts = [];
+  if (combo >= 2) statParts.push('Комбо ×' + Math.min(3, 1 + Math.floor(combo / 5)) + ' (' + combo + ')');
+  if (starT > 0) statParts.push('Звезда ' + Math.ceil(starT) + 'с');
+  if (rocketT > 0) statParts.push('Ракета');
+  if (x2T > 0) statParts.push('Рыбки ×2 ' + Math.ceil(x2T) + 'с');
+  if (slowmoT > 0) statParts.push('Замедление ' + Math.ceil(slowmoT) + 'с');
+  if (magnetT > 0) statParts.push('Магнит ' + Math.ceil(magnetT) + 'с');
+  const statFont = Math.round(Math.max(12, Math.min(16, W * 0.034)));
+  if (statParts.length) {
+    ctx.font = '800 ' + statFont + 'px ' + FONT;
+    ctx.textAlign = 'left';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = COL.black;
+    const st = statParts.join(' · ');
+    const sy2 = topY + scoreFont + 8;
+    ctx.strokeText(st, xLeft, sy2);
+    ctx.fillStyle = COL.white;
+    ctx.fillText(st, xLeft, sy2);
+  }
+
   // Рыбки (валюта) — спрайт рыбки вместо векторной отрисовки
   const fishFont = Math.round(Math.max(18, Math.min(28, W * 0.052)));
   ctx.font = '900 ' + fishFont + 'px ' + FONT;
@@ -2383,6 +3279,65 @@ function drawHUD() {
     ctx.strokeStyle = COL.white; ctx.lineWidth = 0.16; ctx.lineJoin = 'round'; ctx.stroke();
     ctx.restore();
   }
+
+  // Плашка испытания под HUD
+  if (trial.active && !trial.done) {
+    ctx.font = '900 ' + Math.round(Math.max(13, Math.min(17, W * 0.038))) + 'px ' + FONT;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = COL.black;
+    const ty = topY + scoreFont + 8 + (statParts.length ? statFont + 6 : 0);
+    const tt = trial.failed ? 'ИСПЫТАНИЕ ПРОВАЛЕНО' : 'ИСПЫТАНИЕ';
+    ctx.strokeText(tt, xCenter, ty);
+    ctx.fillStyle = COL.red;
+    ctx.fillText(tt, xCenter, ty);
+  }
+}
+
+// Баннер на экране игры (испытание, фора)
+function showBanner(text, sub) {
+  banner.text = text;
+  banner.sub = sub || '';
+  banner.t = 2.2;
+}
+
+function drawBanner() {
+  if (banner.t <= 0 || state !== 'playing') return;
+  const a = Math.min(1, banner.t / 0.4);
+  const cy = H * 0.3;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.font = '900 ' + Math.round(Math.max(24, Math.min(40, W * 0.09))) + 'px ' + FONT;
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = COL.black;
+  ctx.strokeText(banner.text, W / 2, cy);
+  ctx.fillStyle = COL.red;
+  ctx.fillText(banner.text, W / 2, cy);
+  if (banner.sub) {
+    const subY = cy + Math.max(24, W * 0.075);
+    ctx.font = '800 ' + Math.round(Math.max(14, Math.min(20, W * 0.045))) + 'px ' + FONT;
+    ctx.lineWidth = 5;
+    ctx.strokeText(banner.sub, W / 2, subY);
+    ctx.fillStyle = COL.white;
+    ctx.fillText(banner.sub, W / 2, subY);
+  }
+  ctx.restore();
+}
+
+// Синяя рамка по краям экрана во время замедления
+function drawSlowmo() {
+  if (slowmoT <= 0 || state !== 'playing') return;
+  const t = Math.max(6, 14 * Math.min(1, slowmoT));
+  ctx.save();
+  ctx.fillStyle = 'rgba(43,123,255,0.16)';
+  ctx.fillRect(0, 0, W, t);
+  ctx.fillRect(0, H - t, W, t);
+  ctx.fillRect(0, 0, t, H);
+  ctx.fillRect(W - t, 0, t, H);
+  ctx.restore();
 }
 
 function render() {
@@ -2394,8 +3349,10 @@ function render() {
   drawBackground();
   drawWalls();
   drawPlatforms();
+  drawWinds();
   drawFishChains();
   drawHearts();
+  drawBonuses();
   drawSaws();
   drawLasers();
   drawParticles();
@@ -2404,7 +3361,9 @@ function render() {
   drawSwipeAim();
   drawEdgeWarnings();
   drawFlash();
+  drawSlowmo();
   if (state === 'playing' || state === 'paused') drawHUD();
+  drawBanner();
 }
 
 /* ==================== 11. ИНТЕРФЕЙС (МЕНЮ, СКИНЫ, GAME OVER) ==================== */
@@ -2412,22 +3371,51 @@ function updateBalanceUI() {
   const v = String(profile.fish);
   fishBalEl.textContent = v;
   if (fishBalShopEl) fishBalShopEl.textContent = v;
+  if (fishBalRewardsEl) fishBalRewardsEl.textContent = v;
+}
+
+let toastTimer = null;
+function showToast(text) {
+  if (!toastEl) return;
+  toastEl.textContent = text;
+  toastEl.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+}
+
+function upgLevel(id) { return (profile.upgrades && profile.upgrades[id]) || 0; }
+
+function itemPrice(id) {
+  const base = ITEMS[id].price;
+  return Math.max(1, Math.round(base * (1 - 0.1 * upgLevel('discount'))));
+}
+
+function applyLefty() {
+  if (container) container.classList.toggle('lefty', !!(profile.settings && profile.settings.lefty));
 }
 
 /* ---------- ВКЛАДКИ МЕНЮ, МАГАЗИН, ПРЕДМЕТЫ ---------- */
 function showTab(name) {
-  const shop = name === 'shop';
-  tabPlay.classList.toggle('active', !shop);
-  tabShop.classList.toggle('active', shop);
-  viewPlay.classList.toggle('hidden', shop);
-  viewShop.classList.toggle('hidden', !shop);
+  const tabMap = { play: tabPlay, shop: tabShop, rewards: tabRewards, settings: tabSettings };
+  const viewMap = { play: viewPlay, shop: viewShop, rewards: viewRewards, settings: viewSettings };
+  for (const k in tabMap) {
+    if (tabMap[k]) tabMap[k].classList.toggle('active', k === name);
+    if (viewMap[k]) viewMap[k].classList.toggle('hidden', k !== name);
+  }
 }
 
 function updateMenuUI() {
+  ensureDaily();
   updateBalanceUI();
   renderSkinsUI();
+  renderThemesUI();
   renderItemsUI();
+  renderUpgradesUI();
   renderEquippedInfo();
+  renderDailyUI();
+  renderAchUI();
+  renderSettingsUI();
+  applyLefty();
 }
 
 function renderEquippedInfo() {
@@ -2486,6 +3474,69 @@ function drawItemIcon(cv, id) {
     g.fillStyle = COL.white;
     g.fillRect(-0.76, 0.45, 0.42, 0.22);
     g.fillRect(0.34, 0.45, 0.42, 0.22);
+  } else if (id === 'second_chance') {
+    g.scale(size * 0.32, size * 0.32);
+    g.translate(-0.15, 0.12);
+    heartPath(g);
+    g.fillStyle = COL.white; g.fill();
+    g.strokeStyle = COL.blue; g.lineWidth = 0.18; g.lineJoin = 'round'; g.stroke();
+    g.fillStyle = COL.red;
+    g.fillRect(0.5, -0.85, 0.26, 1.05);
+    g.fillRect(0.1, -0.45, 1.06, 0.26);
+  } else if (id === 'slowmo') {
+    g.scale(size * 0.32, size * 0.32);
+    g.beginPath(); g.arc(0, 0, 0.9, 0, TAU);
+    g.fillStyle = COL.black; g.fill();
+    g.strokeStyle = COL.white; g.lineWidth = 0.15; g.stroke();
+    g.fillStyle = COL.blue;
+    g.fillRect(-0.36, -0.45, 0.26, 0.9);
+    g.fillRect(0.1, -0.45, 0.26, 0.9);
+  } else if (id === 'headstart') {
+    g.scale(size * 0.32, size * 0.32);
+    g.fillStyle = COL.red;
+    g.beginPath();
+    g.moveTo(0, -0.9); g.lineTo(0.62, -0.1); g.lineTo(0.24, -0.1);
+    g.lineTo(0.24, 0.5); g.lineTo(-0.24, 0.5); g.lineTo(-0.24, -0.1);
+    g.lineTo(-0.62, -0.1); g.closePath(); g.fill();
+    g.fillStyle = COL.white;
+    g.fillRect(-0.8, 0.68, 1.6, 0.16);
+  } else if (id === 'magnet_start') {
+    g.scale(size * 0.3, size * 0.3);
+    g.lineCap = 'butt';
+    g.strokeStyle = COL.blue; g.lineWidth = 0.42;
+    g.beginPath(); g.arc(0, -0.05, 0.55, Math.PI, 0); g.stroke();
+    g.beginPath(); g.moveTo(-0.55, -0.05); g.lineTo(-0.55, 0.55); g.stroke();
+    g.beginPath(); g.moveTo(0.55, -0.05); g.lineTo(0.55, 0.55); g.stroke();
+    g.fillStyle = COL.white;
+    g.fillRect(-0.76, 0.38, 0.42, 0.22);
+    g.fillRect(0.34, 0.38, 0.42, 0.22);
+    g.fillStyle = COL.red;
+    g.beginPath(); g.arc(0.9, -0.55, 0.2, 0, TAU); g.fill();
+  } else if (id === 'fish_bonus') {
+    g.scale(size * 0.3, size * 0.3);
+    g.fillStyle = COL.blue;
+    g.beginPath(); g.ellipse(0.1, 0, 0.62, 0.4, 0, 0, TAU); g.fill();
+    g.beginPath(); g.moveTo(-0.42, 0); g.lineTo(-0.92, -0.36); g.lineTo(-0.92, 0.36); g.closePath(); g.fill();
+    g.fillStyle = COL.white;
+    g.beginPath(); g.arc(0.34, -0.08, 0.12, 0, TAU); g.fill();
+    g.fillStyle = COL.black;
+    g.beginPath(); g.arc(0.37, -0.08, 0.055, 0, TAU); g.fill();
+  } else if (id === 'heart_chance') {
+    g.scale(size * 0.3, size * 0.3);
+    g.translate(-0.1, 0.1);
+    heartPath(g);
+    g.fillStyle = COL.white; g.fill();
+    g.strokeStyle = COL.blue; g.lineWidth = 0.18; g.lineJoin = 'round'; g.stroke();
+    g.fillStyle = COL.red;
+    g.fillRect(0.52, -0.5, 0.24, 0.72);
+    g.fillRect(0.28, -0.26, 0.72, 0.24);
+  } else if (id === 'discount') {
+    g.scale(size * 0.3, size * 0.3);
+    g.fillStyle = COL.white;
+    g.beginPath(); g.arc(-0.5, -0.5, 0.26, 0, TAU); g.fill();
+    g.beginPath(); g.arc(0.5, 0.5, 0.26, 0, TAU); g.fill();
+    g.strokeStyle = COL.white; g.lineWidth = 0.22; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(0.65, -0.75); g.lineTo(-0.65, 0.75); g.stroke();
   }
   g.restore();
   g.strokeStyle = 'rgba(255,255,255,0.25)';
@@ -2495,13 +3546,14 @@ function drawItemIcon(cv, id) {
 
 function renderItemsUI() {
   if (!itemsEl) return;
-  if (!profile.items) profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+  if (!profile.items) profile.items = freshProfile().items;
   itemsEl.innerHTML = '';
   for (let i = 0; i < ITEM_ORDER.length; i++) {
     const id = ITEM_ORDER[i];
     const it = ITEMS[id];
     const have = profile.items[id] || 0;
-    const can = profile.fish >= it.price;
+    const price = itemPrice(id);
+    const can = profile.fish >= price;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'item-card' + (can ? '' : ' poor') + (have > 0 ? ' owned' : '');
@@ -2524,7 +3576,7 @@ function renderItemsUI() {
     }
     const pr = document.createElement('span');
     pr.className = 'item-price';
-    pr.textContent = it.price + ' рыб';
+    pr.textContent = price + ' рыб';
     btn.appendChild(cv);
     btn.appendChild(info);
     btn.appendChild(pr);
@@ -2539,9 +3591,10 @@ function onItemClick(id) {
   initAudio();
   const it = ITEMS[id];
   if (!it) return;
-  if (!profile.items) profile.items = { extra_life: 0, shield: 0, magnet: 0 };
-  if (profile.fish >= it.price) {
-    profile.fish -= it.price;
+  if (!profile.items) profile.items = freshProfile().items;
+  const price = itemPrice(id);
+  if (profile.fish >= price) {
+    profile.fish -= price;
     profile.items[id] = (profile.items[id] || 0) + 1;
     saveProfile();
     sfxHeart();
@@ -2553,6 +3606,8 @@ function onItemClick(id) {
 
 tabPlay.addEventListener('click', function () { initAudio(); sfxPick(); showTab('play'); });
 tabShop.addEventListener('click', function () { initAudio(); sfxPick(); showTab('shop'); updateMenuUI(); });
+if (tabRewards) tabRewards.addEventListener('click', function () { initAudio(); sfxPick(); showTab('rewards'); updateMenuUI(); });
+if (tabSettings) tabSettings.addEventListener('click', function () { initAudio(); sfxPick(); showTab('settings'); updateMenuUI(); });
 
 function renderSkinsUI() {
   skinsEl.innerHTML = '';
@@ -2574,7 +3629,11 @@ function renderSkinsUI() {
     pr.className = 'skin-price';
     if (selected) { pr.textContent = 'выбран'; pr.classList.add('on'); }
     else if (owned) { pr.textContent = 'выбрать'; }
-    else {
+    else if (sk.req) {
+      const ach = ACH_BY_ID[sk.req];
+      pr.textContent = 'за «' + (ach ? ach.name : 'достижение') + '»';
+      pr.classList.add('poor');
+    } else {
       pr.textContent = sk.price + ' рыб';
       if (profile.fish < sk.price) pr.classList.add('poor');
     }
@@ -2597,10 +3656,107 @@ function onSkinClick(id) {
       saveProfile();
       sfxPick();
     }
+  } else if (sk.req) {
+    const ach = ACH_BY_ID[sk.req];
+    sfxDeny();
+    showToast('Скин открывается за достижение «' + (ach ? ach.name : '') + '»');
   } else if (profile.fish >= sk.price) {
     profile.fish -= sk.price;
     profile.owned.push(id);
     profile.skin = id;
+    saveProfile();
+    sfxHeart();
+    checkAchievements();
+  } else {
+    sfxDeny();
+  }
+  updateMenuUI();
+}
+
+/* ---------- ТЕМЫ СТЕН ---------- */
+function drawThemePreview(cv, id) {
+  const g = cv.getContext('2d');
+  const w = cv.width, h = cv.height;
+  const th = THEMES[id];
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = COL.black;
+  g.fillRect(0, 0, w, h);
+  const wallW = Math.round(w * 0.3);
+  g.fillStyle = th.wall;
+  g.fillRect(0, 0, wallW, h);
+  g.fillRect(w - wallW, 0, wallW, h);
+  g.strokeStyle = th.mortar;
+  g.lineWidth = 2;
+  for (let y = 14; y < h; y += 16) {
+    g.beginPath();
+    g.moveTo(0, y); g.lineTo(wallW, y);
+    g.moveTo(w - wallW, y); g.lineTo(w, y);
+    g.stroke();
+  }
+  const bev = Math.max(4, Math.round(w * 0.05));
+  g.fillStyle = COL.black;
+  g.fillRect(wallW - bev, 0, bev, h);
+  g.fillRect(w - wallW, 0, bev, h);
+  g.fillStyle = th.edge;
+  g.fillRect(wallW - 2, 0, 2, h);
+  g.fillRect(w - wallW, 0, 2, h);
+  g.fillStyle = th.stars;
+  g.globalAlpha = 0.8;
+  g.fillRect(w * 0.46, h * 0.22, 2, 2);
+  g.fillRect(w * 0.54, h * 0.52, 2, 2);
+  g.fillRect(w * 0.42, h * 0.74, 2, 2);
+  g.globalAlpha = 1;
+  g.strokeStyle = 'rgba(255,255,255,0.25)';
+  g.lineWidth = 1.5;
+  g.strokeRect(1, 1, w - 2, h - 2);
+}
+
+function renderThemesUI() {
+  if (!themesEl) return;
+  themesEl.innerHTML = '';
+  for (let i = 0; i < THEME_ORDER.length; i++) {
+    const id = THEME_ORDER[i];
+    const th = THEMES[id];
+    const owned = profile.themes.indexOf(id) >= 0;
+    const selected = profile.theme === id;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'theme-card' + (selected ? ' selected' : '');
+    const cv = document.createElement('canvas');
+    cv.width = 116; cv.height = 80;
+    drawThemePreview(cv, id);
+    const meta = document.createElement('div');
+    meta.className = 'theme-meta';
+    const nm = document.createElement('span');
+    nm.className = 'theme-name'; nm.textContent = th.name;
+    const pr = document.createElement('span');
+    pr.className = 'theme-price';
+    if (selected) { pr.textContent = 'выбрана'; pr.classList.add('on'); }
+    else if (owned) { pr.textContent = 'выбрать'; }
+    else {
+      pr.textContent = th.price + ' рыб';
+      if (profile.fish < th.price) pr.classList.add('poor');
+    }
+    meta.appendChild(nm);
+    meta.appendChild(pr);
+    btn.appendChild(cv);
+    btn.appendChild(meta);
+    (function (tid) {
+      btn.addEventListener('click', function () { onThemeClick(tid); });
+    })(id);
+    themesEl.appendChild(btn);
+  }
+}
+
+function onThemeClick(id) {
+  initAudio();
+  const th = THEMES[id];
+  if (profile.themes.indexOf(id) >= 0) {
+    if (profile.theme !== id) { profile.theme = id; saveProfile(); sfxPick(); }
+  } else if (profile.fish >= th.price) {
+    profile.fish -= th.price;
+    profile.themes.push(id);
+    profile.theme = id;
     saveProfile();
     sfxHeart();
   } else {
@@ -2608,6 +3764,362 @@ function onSkinClick(id) {
   }
   updateMenuUI();
 }
+
+/* ---------- ПОСТОЯННЫЕ УЛУЧШЕНИЯ ---------- */
+function renderUpgradesUI() {
+  if (!upgradesEl) return;
+  upgradesEl.innerHTML = '';
+  for (let i = 0; i < UPGRADE_ORDER.length; i++) {
+    const id = UPGRADE_ORDER[i];
+    const up = UPGRADES[id];
+    const lvl = upgLevel(id);
+    const maxed = lvl >= up.max;
+    const price = maxed ? 0 : up.prices[lvl];
+    const can = !maxed && profile.fish >= price;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'item-card' + (maxed ? ' owned static' : (can ? '' : ' poor'));
+    const cv = document.createElement('canvas');
+    cv.width = 104; cv.height = 104;
+    drawItemIcon(cv, id);
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    const nm = document.createElement('span');
+    nm.className = 'item-name';
+    nm.textContent = up.name + ' (' + lvl + '/' + up.max + ')';
+    const ds = document.createElement('span');
+    ds.className = 'item-desc';
+    ds.textContent = up.desc;
+    info.appendChild(nm);
+    info.appendChild(ds);
+    const pr = document.createElement('span');
+    pr.className = 'item-check';
+    if (maxed) { pr.textContent = 'МАКС'; pr.style.color = 'var(--blue)'; }
+    else { pr.textContent = price + ' рыб'; pr.style.color = can ? 'var(--white)' : 'var(--red)'; }
+    btn.appendChild(cv);
+    btn.appendChild(info);
+    btn.appendChild(pr);
+    if (!maxed) {
+      (function (uid) {
+        btn.addEventListener('click', function () { onUpgradeClick(uid); });
+      })(id);
+    }
+    upgradesEl.appendChild(btn);
+  }
+}
+
+function onUpgradeClick(id) {
+  initAudio();
+  const up = UPGRADES[id];
+  const lvl = upgLevel(id);
+  if (lvl >= up.max) return;
+  const price = up.prices[lvl];
+  if (profile.fish >= price) {
+    profile.fish -= price;
+    profile.upgrades[id] = lvl + 1;
+    saveProfile();
+    sfxHeart();
+    showToast(up.name + ': уровень ' + (lvl + 1));
+  } else {
+    sfxDeny();
+  }
+  updateMenuUI();
+}
+
+/* ---------- ЕЖЕДНЕВНЫЕ БОНУС И ЗАДАНИЯ ---------- */
+function dayKey(d) {
+  const dt = d || new Date();
+  const y = dt.getFullYear(), m = dt.getMonth() + 1, day = dt.getDate();
+  return y + '-' + (m < 10 ? '0' + m : m) + '-' + (day < 10 ? '0' + day : day);
+}
+
+function prevDayKey() {
+  const dt = new Date();
+  dt.setDate(dt.getDate() - 1);
+  return dayKey(dt);
+}
+
+function seedRnd(seedStr) {
+  let h = 2166136261;
+  for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return function () {
+    h += 0x6D2B79F5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function genDailyTasks(day) {
+  const rnd = seedRnd('kot-' + day);
+  const pool = DAILY_POOL.slice();
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  return pool.slice(0, 3).map(function (d) { return { id: d.id, progress: 0, claimed: false }; });
+}
+
+function ensureDaily() {
+  const today = dayKey();
+  if (profile.daily && profile.daily.day === today && profile.daily.tasks && profile.daily.tasks.length) return;
+  let streak = 1;
+  if (profile.daily && profile.daily.day === prevDayKey()) streak = Math.max(1, profile.daily.streak || 1) + 1;
+  profile.daily = { day: today, streak: streak, tasks: genDailyTasks(today), bonusClaimed: false };
+  saveProfile();
+  if (typeof checkAchievements === 'function') checkAchievements();
+}
+
+function dailyBonusAmount() {
+  return 10 + Math.min(5, Math.max(0, ((profile.daily && profile.daily.streak) || 1) - 1)) * 5;
+}
+
+function bumpDaily(metric, value, isMax) {
+  if (!profile.daily || !profile.daily.tasks) return;
+  for (let i = 0; i < profile.daily.tasks.length; i++) {
+    const t = profile.daily.tasks[i];
+    const def = DAILY_BY_ID[t.id];
+    if (!def || def.metric !== metric || t.claimed) continue;
+    t.progress = isMax ? Math.max(t.progress, Math.min(def.goal, value)) : Math.min(def.goal, t.progress + value);
+  }
+}
+
+function renderDailyUI() {
+  ensureDaily();
+  if (dailyBonusBtn) {
+    const amt = dailyBonusAmount();
+    const claimed = profile.daily.bonusClaimed;
+    dailyBonusTitle.textContent = 'Ежедневный бонус';
+    dailyBonusDesc.textContent = 'Серия входов: ' + profile.daily.streak + ' дн. Награда растёт до 35 рыбок за день';
+    dailyBonusPrice.textContent = claimed ? 'получен' : '+' + amt;
+    dailyBonusPrice.style.color = claimed ? 'var(--white)' : 'var(--blue)';
+    dailyBonusBtn.classList.toggle('claimed', claimed);
+  }
+  if (!dailyTasksEl) return;
+  dailyTasksEl.innerHTML = '';
+  for (let i = 0; i < profile.daily.tasks.length; i++) {
+    const t = profile.daily.tasks[i];
+    const def = DAILY_BY_ID[t.id];
+    const done = t.progress >= def.goal;
+    let row;
+    if (done && !t.claimed) {
+      row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'item-card done';
+    } else {
+      row = document.createElement('div');
+      row.className = 'item-card static' + (t.claimed ? ' claimed' : '');
+    }
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    const nm = document.createElement('span');
+    nm.className = 'item-name'; nm.textContent = def.text;
+    const ds = document.createElement('span');
+    ds.className = 'item-desc'; ds.textContent = 'Прогресс: ' + Math.min(t.progress, def.goal) + ' / ' + def.goal;
+    const bar = document.createElement('div');
+    bar.className = 'item-progress';
+    const fill = document.createElement('i');
+    fill.style.width = Math.round(100 * Math.min(1, t.progress / def.goal)) + '%';
+    bar.appendChild(fill);
+    info.appendChild(nm);
+    info.appendChild(ds);
+    info.appendChild(bar);
+    const right = document.createElement('span');
+    right.className = 'item-check';
+    if (t.claimed) { right.textContent = '✓'; right.style.color = 'var(--blue)'; }
+    else if (done) { right.textContent = 'Забрать +' + def.reward; right.style.color = 'var(--blue)'; }
+    else { right.textContent = '+' + def.reward + ' рыб'; right.style.color = 'var(--white)'; }
+    row.appendChild(info);
+    row.appendChild(right);
+    if (done && !t.claimed) {
+      (function (taskId) {
+        row.addEventListener('click', function () { claimDailyTask(taskId); });
+      })(t.id);
+    }
+    dailyTasksEl.appendChild(row);
+  }
+}
+
+function claimDailyTask(id) {
+  initAudio();
+  if (!profile.daily) return;
+  const t = profile.daily.tasks.find(function (x) { return x.id === id; });
+  if (!t) return;
+  const def = DAILY_BY_ID[t.id];
+  if (t.claimed || t.progress < def.goal) return;
+  t.claimed = true;
+  profile.fish += def.reward;
+  saveProfile();
+  sfxHeart();
+  showToast('Задание выполнено! +' + def.reward + ' рыбок');
+  checkAchievements();
+  updateMenuUI();
+}
+
+if (dailyBonusBtn) dailyBonusBtn.addEventListener('click', function () {
+  initAudio();
+  ensureDaily();
+  if (profile.daily.bonusClaimed) { sfxDeny(); return; }
+  const amt = dailyBonusAmount();
+  profile.daily.bonusClaimed = true;
+  profile.fish += amt;
+  saveProfile();
+  sfxHeart();
+  showToast('Ежедневный бонус: +' + amt + ' рыбок');
+  checkAchievements();
+  updateMenuUI();
+});
+
+/* ---------- ДОСТИЖЕНИЯ ---------- */
+function checkAchievements() {
+  let changed = false;
+  for (let i = 0; i < ACHIEVEMENTS.length; i++) {
+    const a = ACHIEVEMENTS[i];
+    if (profile.achievements[a.id]) continue;
+    if (!a.check()) continue;
+    profile.achievements[a.id] = true;
+    profile.fish += a.reward;
+    changed = true;
+    showToast('Достижение «' + a.name + '»: +' + a.reward + ' рыбок');
+    sfxHeart();
+    if (a.skin && profile.owned.indexOf(a.skin) < 0 && SKINS[a.skin]) {
+      profile.owned.push(a.skin);
+      showToast('Открыт скин «' + SKINS[a.skin].name + '»!');
+    }
+  }
+  if (changed) saveProfile();
+  return changed;
+}
+
+function countAch() {
+  let n = 0;
+  for (const k in profile.achievements) { if (profile.achievements[k]) n++; }
+  return n;
+}
+
+function renderAchUI() {
+  if (!achListEl) return;
+  achListEl.innerHTML = '';
+  for (let i = 0; i < ACHIEVEMENTS.length; i++) {
+    const a = ACHIEVEMENTS[i];
+    const got = !!profile.achievements[a.id];
+    const row = document.createElement('div');
+    row.className = 'item-card static' + (got ? ' done' : '');
+    if (!got) row.style.opacity = '0.75';
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    const nm = document.createElement('span');
+    nm.className = 'item-name'; nm.textContent = a.name;
+    const ds = document.createElement('span');
+    ds.className = 'item-desc'; ds.textContent = a.desc;
+    info.appendChild(nm);
+    info.appendChild(ds);
+    const right = document.createElement('span');
+    right.className = 'item-check';
+    if (got) { right.textContent = '✓ получено'; right.style.color = 'var(--blue)'; }
+    else { right.textContent = '+' + a.reward + ' рыб'; right.style.color = 'var(--white)'; }
+    row.appendChild(info);
+    row.appendChild(right);
+    achListEl.appendChild(row);
+  }
+}
+
+/* ---------- НАСТРОЙКИ ---------- */
+function renderSettingsUI() {
+  if (diffSegEl) {
+    diffSegEl.innerHTML = '';
+    for (let i = 0; i < DIFF_ORDER.length; i++) {
+      const id = DIFF_ORDER[i];
+      const d = DIFFS[id];
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'seg-btn' + (profile.settings.difficulty === id ? ' active' : '');
+      b.textContent = d.name;
+      (function (did) {
+        b.addEventListener('click', function () {
+          initAudio();
+          profile.settings.difficulty = did;
+          saveProfile();
+          sfxPick();
+          updateMenuUI();
+        });
+      })(id);
+      diffSegEl.appendChild(b);
+    }
+  }
+  if (musicToggle) {
+    musicToggle.textContent = profile.music ? 'Вкл' : 'Выкл';
+    musicToggle.classList.toggle('on', !!profile.music);
+  }
+  if (leftyToggle) {
+    leftyToggle.textContent = profile.settings.lefty ? 'Вкл' : 'Выкл';
+    leftyToggle.classList.toggle('on', !!profile.settings.lefty);
+  }
+  if (statsBoxEl) {
+    const rows = [
+      ['Рекорд', profile.best + ' м'],
+      ['Забегов', String(profile.stats.runs)],
+      ['Собрано рыбок', String(profile.stats.fishTotal)],
+      ['Лучшее комбо', String(profile.stats.maxCombo)],
+      ['Испытаний пройдено', String(profile.stats.trials)],
+      ['Достижений', countAch() + ' / ' + ACHIEVEMENTS.length],
+      ['Серия входов', (profile.daily.streak || 0) + ' дн.']
+    ];
+    statsBoxEl.innerHTML = '';
+    for (let i = 0; i < rows.length; i++) {
+      const r = document.createElement('div');
+      r.className = 'stat-row';
+      const l = document.createElement('span'); l.textContent = rows[i][0];
+      const v = document.createElement('b'); v.textContent = rows[i][1];
+      r.appendChild(l);
+      r.appendChild(v);
+      statsBoxEl.appendChild(r);
+    }
+  }
+}
+
+if (musicToggle) musicToggle.addEventListener('click', function () {
+  initAudio();
+  profile.music = !profile.music;
+  saveProfile();
+  sfxPick();
+  updateMenuUI();
+});
+
+if (leftyToggle) leftyToggle.addEventListener('click', function () {
+  initAudio();
+  profile.settings.lefty = !profile.settings.lefty;
+  saveProfile();
+  sfxPick();
+  updateMenuUI();
+});
+
+/* ---------- ПОДЕЛИТЬСЯ ИГРОЙ ---------- */
+function shareText(text) {
+  initAudio();
+  const url = location.href;
+  if (navigator.share) {
+    navigator.share({ title: 'Косатка — ввысь за рыбками', text: text, url: url }).catch(function () {});
+    return;
+  }
+  const full = text + ' ' + url;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(full).then(function () { showToast('Ссылка скопирована'); }).catch(function () { showToast('Скопируй ссылку из адресной строки'); });
+  } else {
+    showToast('Скопируй ссылку из адресной строки');
+  }
+}
+
+if (shareBtn) shareBtn.addEventListener('click', function () {
+  sfxPick();
+  shareText('Игра «Косатка — ввысь за рыбками»:');
+});
+
+if (shareScoreBtn) shareScoreBtn.addEventListener('click', function () {
+  sfxPick();
+  shareText('Я поднялся на ' + score + ' м в игре «Косатка — ввысь за рыбками»!');
+});
 
 function startGame() {
   // Если уже скачалось обновление — начинаем новую версию, а не старую
@@ -2620,14 +4132,21 @@ function startGame() {
   if (document.activeElement && document.activeElement.blur) {
     try { document.activeElement.blur(); } catch (e) { /* ignore */ }
   }
-  if (!profile.items) profile.items = { extra_life: 0, shield: 0, magnet: 0 };
+  ensureDaily();
+  if (!profile.items) profile.items = freshProfile().items;
   // Предметы из магазина: по одному каждого вида тратится на игру
   runShield = false;
   runMagnet = false;
+  runSecondChance = false;
+  runSlowmo = false;
+  runHeadstart = false;
   let extraLife = false;
   if ((profile.items.shield || 0) > 0) { profile.items.shield--; runShield = true; }
   if ((profile.items.magnet || 0) > 0) { profile.items.magnet--; runMagnet = true; }
   if ((profile.items.extra_life || 0) > 0) { profile.items.extra_life--; extraLife = true; }
+  if ((profile.items.second_chance || 0) > 0) { profile.items.second_chance--; runSecondChance = true; }
+  if ((profile.items.slowmo || 0) > 0) { profile.items.slowmo--; runSlowmo = true; }
+  if ((profile.items.headstart || 0) > 0) { profile.items.headstart--; runHeadstart = true; }
   saveProfile();
   // Жизни: максимум 3, а с «Запасным сердцем» — 4, но только на эту игру
   maxLives = START_LIVES + (extraLife ? 1 : 0);
@@ -2638,12 +4157,24 @@ function startGame() {
   bestY = 1;
   invuln = 0;
   flashT = 0;
+  starT = 0;
+  rocketT = 0;
+  x2T = 0;
+  slowmoT = 0;
+  magnetT = 5 * upgLevel('magnet_start');
+  combo = 0;
+  skinFxT = 0;
   swipe.active = false;
   swipe.id = null;
   cullT = 0;
   acc = 0;
   resetWorld();
   resetCat();
+  if (runHeadstart) {
+    bestY = 11;
+    score = 10;
+    showBanner('ФОРА +10 м', 'Старт с высоты');
+  }
   menuEl.classList.add('hidden');
   goEl.classList.add('hidden');
   pauseEl.classList.add('hidden');
@@ -2657,8 +4188,17 @@ function goToMenu() {
   maxLives = START_LIVES;
   runShield = false;
   runMagnet = false;
+  runSecondChance = false;
+  runSlowmo = false;
+  runHeadstart = false;
   invuln = 0;
   flashT = 0;
+  starT = 0;
+  rocketT = 0;
+  x2T = 0;
+  magnetT = 0;
+  slowmoT = 0;
+  combo = 0;
   swipe.active = false;
   swipe.id = null;
   goEl.classList.add('hidden');
@@ -2681,6 +4221,11 @@ function gameOver() {
   const sc = score;
   const isBest = sc > profile.best;
   if (isBest) profile.best = sc;
+  profile.stats.runs++;
+  if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
+  bumpDaily('runs', 1);
+  bumpDaily('height', sc, true);
+  checkAchievements();
   saveProfile();
   goScoreEl.textContent = String(sc);
   goBestEl.textContent = String(profile.best);
@@ -2702,8 +4247,11 @@ function pauseGame() {
     const parts = [];
     parts.push('Высота: ' + score + ' м');
     parts.push('Жизни: ' + lives + ' / ' + maxLives);
+    if (combo >= 2) parts.push('Комбо: ' + combo);
     if (runShield) parts.push('Щит активен');
-    if (runMagnet) parts.push('Магнит активен');
+    if (runMagnet || magnetT > 0) parts.push('Магнит активен');
+    if (runSecondChance) parts.push('Второй шанс в запасе');
+    if (runSlowmo) parts.push('Замедление сработает после удара');
     pauseInfoEl.innerHTML = parts.join('<br>');
   }
   pauseEl.classList.remove('hidden');
@@ -2738,7 +4286,8 @@ function frame(now) {
   lastT = now;
   if (dt < 0) dt = 0;
   if (dt > 0.1) dt = 0.1;
-  if (state !== 'paused') acc += dt; // на паузе не накапливаем время
+  if (state !== 'paused' && slowmoT > 0) slowmoT = Math.max(0, slowmoT - dt);
+  if (state !== 'paused') acc += dt * (slowmoT > 0 ? 0.45 : 1); // на паузе не накапливаем время; замедление растягивает время
   let guard = 0;
   while (acc >= STEP && guard < 14) {
     fixedUpdate(STEP);
@@ -2822,7 +4371,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '8';
+const APP_VERSION = '9';
 let updatePending = false;
 let updateReloading = false;
 
