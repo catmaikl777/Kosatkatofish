@@ -2,13 +2,13 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Косатка — ввысь за рыбками</title>
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Косатка">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
@@ -34,13 +34,11 @@ html, body {
   height: 100vh; height: 100dvh;
   background: var(--black); overflow: hidden; touch-action: none;
 }
-/* В установленном веб-приложении (PWA) на iOS вьюпорт может быть ниже физического экрана
-   на safe-area-inset-bottom (баг WebKit). Добавляем этот инсет к высоте оболочки,
-   чтобы игра доставала до самого низа и под кнопками не было чёрной полосы. */
-html.standalone #game {
-  height: 100vh;
-  height: 100lvh;
-  height: calc(100dvh + env(safe-area-inset-bottom, 0px));
+/* Как в knp: статусная строка iOS занимает своё место сверху (default), а страница
+   доходит до самого низа экрана. Нижние панели чуть приподнимаем, чтобы их не перекрывал
+   индикатор «домой». */
+html.standalone .overlay {
+  padding-bottom: calc(26px + env(safe-area-inset-bottom, 0px));
 }
 #c { display: block; width: 100%; height: 100%; touch-action: none; }
 
@@ -334,31 +332,11 @@ function readSafeArea() {
   SAFE.right = parseFloat(pcs.paddingRight) || 0;
 }
 
-// Физическая высота экрана iPhone в CSS-пикселях (с учётом ориентации)
-function physicalScreenHeight() {
-  if (!window.screen) return 0;
-  const sw = window.screen.width || 0, sh = window.screen.height || 0;
-  const portrait = window.innerHeight >= window.innerWidth;
-  const h = portrait ? Math.max(sw, sh) : Math.min(sw, sh);
-  return h || 0;
-}
-
 function resize() {
   readSafeArea();
-  // Сбрасываем ручную высоту (если задавали ранее) и меряем контейнер заново
-  if (container.style.height) container.style.height = '';
   const r = container.getBoundingClientRect();
-  // iOS-веб-приложение (домашний экран): из-за бага WebKit вьюпорт может быть короче
-  // физического экрана ровно на safe-area-inset-bottom. Подгоняем высоту оболочки под
-  // физический экран, чтобы под кнопками «Пауза/Звук» не оставалось чёрной полосы.
-  if (IS_IOS && isStandaloneMode()) {
-    const physH = physicalScreenHeight();
-    if (physH > 0 && Math.abs(physH - r.height) <= 160) {
-      container.style.height = physH + 'px';
-    }
-  }
   W = Math.max(200, r.width);
-  H = Math.max(200, container.getBoundingClientRect().height);
+  H = Math.max(200, r.height);
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
   if (W * H * dpr * dpr > MAX_CANVAS_PIXELS) dpr = Math.sqrt(MAX_CANVAS_PIXELS / (W * H));
   DPR = Math.max(0.75, dpr);
@@ -2811,7 +2789,8 @@ function canFullscreen() {
   return !!(el.requestFullscreen || el.webkitRequestFullscreen);
 }
 function updateFsBtn() {
-  if (!canFullscreen()) { fsBtn.classList.add('hidden'); return; }
+  // В standalone-режиме (iOS-веб-приложение) игра уже на весь экран, кнопка не нужна
+  if (!canFullscreen() || isStandaloneMode()) { fsBtn.classList.add('hidden'); return; }
   const inGame = state === 'playing' || state === 'paused';
   fsBtn.classList.toggle('hidden', !inGame);
   fsBtn.textContent = isFullscreen() ? 'Обычный экран' : 'На весь экран';
@@ -2843,7 +2822,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '7';
+const APP_VERSION = '8';
 let updatePending = false;
 let updateReloading = false;
 
