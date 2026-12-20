@@ -177,8 +177,28 @@ html.standalone .overlay {
 #muteBtn.off { color: var(--red); border-color: var(--red); }
 
 /* ==================== НОВЫЕ ВКЛАДКИ, ТЕМЫ, УЛУЧШЕНИЯ, НАГРАДЫ ==================== */
-.tabs { max-width: 380px; gap: 6px; }
-.tab { font-size: 13px; letter-spacing: 0.3px; padding: 8px 4px; }
+.tabs { max-width: 400px; gap: 4px; }
+.tab { font-size: 12px; letter-spacing: 0; padding: 8px 2px; }
+.lb-input {
+  flex: 1; min-width: 0; width: 100%;
+  font-family: inherit; font-size: 13px; font-weight: 800;
+  color: var(--white); background: var(--black);
+  border: 2px solid var(--white); border-radius: 10px;
+  padding: 8px 10px; outline: none;
+  user-select: text; -webkit-user-select: text;
+}
+.lb-input:focus { border-color: var(--blue); }
+.lb-name { flex: 0 1 46%; width: 46%; text-align: right; }
+.lb-import { display: flex; gap: 8px; width: 100%; align-items: stretch; }
+.lb-import .toggle { min-width: 94px; }
+.lb-card {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  background: var(--black); border: 3px solid var(--white); border-radius: 14px;
+  padding: 8px 10px; text-align: left;
+}
+.lb-card.me { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+.lb-place { flex: 0 0 24px; font-size: 15px; font-weight: 900; text-align: center; color: var(--white); }
+.lb-place.top { color: var(--red); }
 .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
 .theme-card {
   font-family: inherit; color: var(--white); background: var(--black);
@@ -242,6 +262,7 @@ html.standalone .overlay {
         <button id="tabPlay" class="tab active" type="button">Игра</button>
         <button id="tabShop" class="tab" type="button">Магазин</button>
         <button id="tabRewards" class="tab" type="button">Награды</button>
+        <button id="tabLeaders" class="tab" type="button">Лидеры</button>
         <button id="tabSettings" class="tab" type="button">Настройки</button>
       </div>
 
@@ -283,6 +304,29 @@ html.standalone .overlay {
         <div id="dailyTasks" class="items"></div>
         <div class="shop-section">Достижения</div>
         <div id="achList" class="items"></div>
+      </div>
+
+      <div id="viewLeaders" class="tab-view hidden">
+        <h2 class="shop-title">ЛИДЕРЫ</h2>
+        <div class="balance">Твой рекорд: <span id="lbBest">0</span> м</div>
+        <div class="set-row">
+          <span class="lbl">Твоё имя<span class="item-desc">так тебя увидят друзья</span></span>
+          <input id="lbName" class="lb-input lb-name" type="text" maxlength="14" placeholder="Ты" autocomplete="off">
+        </div>
+        <div id="lbList" class="items"></div>
+        <div class="shop-section">Друзья без сервера</div>
+        <p class="keys">Отправь другу ссылку со своим рекордом — когда он откроет игру, твой результат появится в его таблице. Так можно собрать лидерборд друзей совсем без сервера.</p>
+        <button id="lbShareBtn" class="item-card" type="button">
+          <div class="item-info">
+            <span class="item-name">Поделиться рекордом</span>
+            <span class="item-desc">Отправить ссылку с именем и высотой</span>
+          </div>
+          <span class="item-check">→</span>
+        </button>
+        <div class="lb-import">
+          <input id="lbImport" class="lb-input" type="text" maxlength="140" placeholder="Код или ссылка друга" autocomplete="off">
+          <button id="lbImportBtn" class="toggle" type="button">Добавить</button>
+        </div>
       </div>
 
       <div id="viewSettings" class="tab-view hidden">
@@ -499,6 +543,14 @@ const shareScoreBtn = document.getElementById('shareScoreBtn');
 const statsBoxEl = document.getElementById('statsBox');
 const toastEl = document.getElementById('toast');
 const fishBalRewardsEl = document.getElementById('fishBalRewards');
+const tabLeaders = document.getElementById('tabLeaders');
+const viewLeaders = document.getElementById('viewLeaders');
+const lbListEl = document.getElementById('lbList');
+const lbBestEl = document.getElementById('lbBest');
+const lbNameEl = document.getElementById('lbName');
+const lbShareBtn = document.getElementById('lbShareBtn');
+const lbImportEl = document.getElementById('lbImport');
+const lbImportBtn = document.getElementById('lbImportBtn');
 
 let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
 // Безопасные зоны iPhone: вырез/«шапка» сверху, home indicator снизу, вырезы в ландшафте
@@ -529,7 +581,32 @@ let catPrevX = 0, catPrevY = 0;
 // Анимация появления платформ: сколько секунд плита всплывает из-под низа экрана
 const POP_TIME = 0.4;
 const POP_START = 0.6;
-const MAX_PARTICLES = 280;
+
+// ===== АДАПТИВНОЕ КАЧЕСТВО (режим энергосбережения iPhone и слабые устройства) =====
+// Уровни: 0 — высокое, 1 — среднее, 2 — низкое. При стабильно медленных кадрах качество снижается
+// автоматически (меньше DPR и тяжёлых эффектов). Шаг физики и константы движения не меняются.
+const QUALITY = [
+  { name: 'высокое', dprCap: 3,    maxPix: 5500000, vignette: true,  tubes: true,  lamps: true,  stars: 110, lines: 7, glow: true,  shadows: true,  trail: true,  particles: 280 },
+  { name: 'среднее', dprCap: 2,    maxPix: 2400000, vignette: false, tubes: true,  lamps: false, stars: 64,  lines: 5, glow: true,  shadows: false, trail: true,  particles: 170 },
+  { name: 'низкое',  dprCap: 1.35, maxPix: 1100000, vignette: false, tubes: false, lamps: false, stars: 36,  lines: 3, glow: false, shadows: false, trail: false, particles: 100 }
+];
+let qualityLevel = 0;
+let maxParticles = 280;
+let wallTiles = null; // кэш кирпичных стен: пересобирается при resize/смене темы/качества
+const WALL_T = 2.4;   // период кирпичной кладки в мировых единицах (2 ряда)
+
+// Замер кадров для автоподбора качества
+let perfAcc = 0, perfFrames = 0, perfSlowStreak = 0, perfFastStreak = 0, perfBlockUpgradeUntil = 0;
+
+function setQuality(level) {
+  level = Math.max(0, Math.min(QUALITY.length - 1, level | 0));
+  if (level === qualityLevel) return;
+  qualityLevel = level;
+  const q = QUALITY[level];
+  maxParticles = q.particles;
+  resize();
+  showToast('Графика: ' + q.name);
+}
 
 function readSafeArea() {
   const probe = document.getElementById('safeProbe');
@@ -546,9 +623,12 @@ function resize() {
   const r = container.getBoundingClientRect();
   W = Math.max(200, r.width);
   H = Math.max(200, r.height);
-  let dpr = Math.min(window.devicePixelRatio || 1, 3);
-  if (W * H * dpr * dpr > MAX_CANVAS_PIXELS) dpr = Math.sqrt(MAX_CANVAS_PIXELS / (W * H));
+  // Разрешение и эффекты зависят от уровня качества (адаптивный режим для энергосбережения)
+  const q = QUALITY[qualityLevel];
+  let dpr = Math.min(window.devicePixelRatio || 1, q.dprCap);
+  if (W * H * dpr * dpr > q.maxPix) dpr = Math.sqrt(q.maxPix / (W * H));
   DPR = Math.max(0.75, dpr);
+  wallTiles = null; // кэш стен пересоберётся под новый размер
   canvas.width = Math.round(W * DPR);
   canvas.height = Math.round(H * DPR);
   canvas.style.width = W + 'px';
@@ -565,6 +645,7 @@ function resize() {
   vignetteGrad = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.56, W / 2, H / 2, vr);
   vignetteGrad.addColorStop(0, 'rgba(0,0,0,0)');
   vignetteGrad.addColorStop(1, 'rgba(0,0,0,0.3)');
+  wallTiles = null;
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', function () { setTimeout(resize, 120); });
@@ -600,7 +681,8 @@ function freshProfile() {
     settings: { difficulty: 'normal', lefty: false },
     stats: { runs: 0, fishTotal: 0, maxCombo: 0, trials: 0 },
     achievements: {},
-    daily: { day: '', streak: 0, tasks: [], bonusClaimed: false }
+    daily: { day: '', streak: 0, tasks: [], bonusClaimed: false },
+    playerName: '', board: []
   };
 }
 let profile = freshProfile();
@@ -657,6 +739,27 @@ function loadProfile() {
           return { id: def.id, progress: Math.max(0, Math.min(def.goal, Math.floor(Number(t.progress) || 0))), claimed: !!t.claimed };
         });
       }
+    }
+    // Лидерборд: своё имя и таблица результатов (свои + друзья по ссылкам)
+    p.playerName = typeof d.playerName === 'string' ? d.playerName.replace(/[~&#]/g, ' ').trim().slice(0, 14) : '';
+    if (Array.isArray(d.board)) {
+      for (let i = 0; i < d.board.length; i++) {
+        const bd = d.board[i];
+        if (!bd || typeof bd !== 'object') continue;
+        const bs = Math.max(0, Math.min(99999, Math.floor(Number(bd.s) || 0)));
+        if (!bs) continue;
+        if (bd.me) {
+          if (!p.board.some(function (x) { return x.me; })) p.board.push({ me: true, n: '', s: bs, d: Number(bd.d) || 0 });
+        } else if (typeof bd.n === 'string' && bd.n.trim()) {
+          p.board.push({ me: false, n: bd.n.replace(/[~&#]/g, ' ').trim().slice(0, 14), s: bs, d: Number(bd.d) || 0 });
+        }
+      }
+      sortBoard(p.board);
+      p.board.length = Math.min(p.board.length, 20);
+    }
+    if (!p.board.length && p.best > 0) p.board.push({ me: true, n: '', s: p.best, d: 0 });
+    for (let i = 0; i < p.board.length; i++) {
+      if (p.board[i].me && p.board[i].s > p.best) p.best = p.board[i].s;
     }
     profile = p;
   } catch (e) { /* хранилище недоступно — играем без сохранения */ }
@@ -1345,7 +1448,7 @@ function spawnBurst(x, y, n, kind, bx, by) {
       kind: kind || 'w'
     });
   }
-  if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+  if (particles.length > maxParticles) particles.splice(0, particles.length - maxParticles);
 }
 
 function bounceFx(impact, nx, ny) {
@@ -1956,7 +2059,7 @@ function updateEntities(dt) {
         size: 0.05 + Math.random() * 0.05, kind: 'w'
       });
     }
-    if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+    if (particles.length > maxParticles) particles.splice(0, particles.length - maxParticles);
   }
 
   // Рыбки покачиваются в цепочках
@@ -2135,11 +2238,11 @@ function fixedUpdate(dt) {
           life: 0, maxLife: 0.4 + Math.random() * 0.3,
           size: 0.07 + Math.random() * 0.07, kind: kind
         });
-        if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+        if (particles.length > maxParticles) particles.splice(0, particles.length - maxParticles);
       }
     }
       // След движения при быстром полёте: короткие полоски-частицы позади кота
-    if (trailT > 0) {
+    if (trailT > 0 && QUALITY[qualityLevel].trail) {
       trailT -= dt;
       const spdNow = Math.hypot(cat.vx, cat.vy);
       if (spdNow > 10) {
@@ -2154,7 +2257,7 @@ function fixedUpdate(dt) {
             life: 0, maxLife: 0.2 + Math.random() * 0.12,
             size: 0.06 + Math.min(0.07, spdNow * 0.003), kind: (trailAcc > 0.02) ? 'w' : 'b'
           });
-          if (particles.length > MAX_PARTICLES) particles.splice(0, particles.length - MAX_PARTICLES);
+          if (particles.length > maxParticles) particles.splice(0, particles.length - maxParticles);
         }
       }
     }
@@ -2306,6 +2409,9 @@ canvas.addEventListener('pointercancel', endPointer);
 canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
 window.addEventListener('keydown', function (e) {
+  // Не перехватываем клавиши, когда игрок вводит имя или код друга
+  const tgt = e.target;
+  if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA')) return;
   const k = e.code;
   if (k === 'Escape' || k === 'KeyP') {
     if (state === 'playing') { e.preventDefault(); pauseGame(); return; }
@@ -2533,33 +2639,37 @@ function buildSprites() {
 function drawBackground() {
   const camY = viewCam + viewH / 2;
   const th = THEMES[profile.theme] || THEMES.classic;
-  // Спавн-«пыль»: 3 слоя дальних труб за стенами шахты (лёгкий параллакс)
-  for (let i = 0; i < TUBES.length; i++) {
-    const tb = TUBES[i];
-    let sy = ((tb.y * H + camY * S * tb.p) % (H + 120));
-    if (sy < 0) sy += H + 120;
-    sy -= 60;
-    const tw = Math.max(2, tb.w * W);
-    const thh = tb.h * H;
-    const tx = W / 2 + tb.x * W;
-    ctx.globalAlpha = tb.a;
-    ctx.fillStyle = th.lines;
-    rrPx(ctx, tx - tw / 2, sy, tw, thh, tw * 0.45);
-    ctx.fill();
-    if (tb.l > 0) {
-      // «оконца» на ближних трубах
-      ctx.globalAlpha = tb.a * 1.3;
-      ctx.fillStyle = th.stars;
-      const wn = 3;
-      for (let k = 0; k < wn; k++) {
-        ctx.fillRect(tx - tw * 0.18, sy + thh * (0.16 + k * 0.24), tw * 0.36, Math.max(1.5, tw * 0.22));
+  const q = QUALITY[qualityLevel];
+  // Спавн-«пыль»: 3 слоя дальних труб за стенами шахты (лёгкий параллакс), на низком качестве отключаются
+  if (q.tubes) {
+    for (let i = 0; i < TUBES.length; i++) {
+      const tb = TUBES[i];
+      let sy = ((tb.y * H + camY * S * tb.p) % (H + 120));
+      if (sy < 0) sy += H + 120;
+      sy -= 60;
+      const tw = Math.max(2, tb.w * W);
+      const thh = tb.h * H;
+      const tx = W / 2 + tb.x * W;
+      ctx.globalAlpha = tb.a;
+      ctx.fillStyle = th.lines;
+      rrPx(ctx, tx - tw / 2, sy, tw, thh, tw * 0.45);
+      ctx.fill();
+      if (tb.l > 0) {
+        // «оконца» на ближних трубах
+        ctx.globalAlpha = tb.a * 1.3;
+        ctx.fillStyle = th.stars;
+        const wn = 3;
+        for (let k = 0; k < wn; k++) {
+          ctx.fillRect(tx - tw * 0.18, sy + thh * (0.16 + k * 0.24), tw * 0.36, Math.max(1.5, tw * 0.22));
+        }
       }
     }
+    ctx.globalAlpha = 1;
   }
-  ctx.globalAlpha = 1;
-  // Звёзды с мягким мерцанием
+  // Звёзды с мягким мерцанием (количество зависит от качества)
   ctx.fillStyle = th.stars;
-  for (let i = 0; i < STARS.length; i++) {
+  const starN = Math.min(STARS.length, q.stars);
+  for (let i = 0; i < starN; i++) {
     const s = STARS[i];
     const sx = s.x * W;
     let sy = (s.y * H + camY * S * s.p) % H;
@@ -2576,7 +2686,8 @@ function drawBackground() {
   ctx.strokeStyle = th.lines;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  for (let i = 0; i < LINES.length; i++) {
+  const lineN = Math.min(LINES.length, q.lines);
+  for (let i = 0; i < lineN; i++) {
     const l = LINES[i];
     const sx = l.x * W;
     let sy = (l.y * H + camY * S * l.p) % H;
@@ -2588,72 +2699,113 @@ function drawBackground() {
   ctx.globalAlpha = 1;
 }
 
-function drawWalls() {
-  const camTop = camBottom + viewH;
+// Кирпичные стены кэшируются в две полосы-тайла (левая/правая) и рисуются как drawImage —
+// это заметно дешевле, чем обводить сотни швов каждый кадр (важно для энергосбережения iPhone)
+function buildWallTiles() {
   const worldLeft = -viewW / 2;
   const worldRight = viewW / 2;
+  const innerL = -SHAFT_HALF - 0.07;
+  const innerR = SHAFT_HALF + 0.07;
+  const bevel = 0.26;
+  const lwEdge = Math.max(1.5, 0.035 * S);
+  const th = THEMES[profile.theme] || THEMES.classic;
+  const xLeft0 = X(worldLeft) - 2, xLeft1 = X(innerL);
+  const xRight0 = X(innerR), xRight1 = X(worldRight) + 2;
+  const wL = Math.max(8, xLeft1 - xLeft0);
+  const wR = Math.max(8, xRight1 - xRight0);
+  const tileH = WALL_T * S;
+  const pad = 4;
+  const hCss = tileH + pad * 2;
+  const bw = 2.4, bh = 1.2;
+  function makeStrip(wCss, side) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(wCss * DPR));
+    cv.height = Math.max(1, Math.round(hCss * DPR));
+    const g = cv.getContext('2d');
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    g.translate(0, pad);
+    const px = side < 0 ? xLeft0 : xRight0;
+    const T = WALL_T;
+    // Плоскость стены на всю высоту тайла (с запасом pad сверху/снизу — без щелей на стыках)
+    g.fillStyle = th.wall;
+    g.fillRect(0, -pad, wCss, tileH + pad * 2);
+    // Кирпичные швы: два ряда в тайле, вразбежку
+    g.strokeStyle = th.mortar;
+    g.lineWidth = Math.max(1, 0.022 * S);
+    g.beginPath();
+    for (let k = 0; k < 2; k++) {
+      const yb = k * bh;
+      const sy = (T - yb) * S;
+      g.moveTo(0, sy); g.lineTo(wCss, sy);
+      const shift = (k % 2 === 0) ? 0 : bw * 0.5;
+      const yTop = (T - (yb + bh)) * S, yBot = sy;
+      if (side < 0) {
+        for (let j = 0; j < 40; j++) {
+          const sx = X((innerL - bevel) - j * bw - shift) - px;
+          if (sx < 0) break;
+          if (sx <= wCss) { g.moveTo(sx, yTop); g.lineTo(sx, yBot); }
+        }
+      } else {
+        for (let j = 0; j < 40; j++) {
+          const sx = X((innerR + bevel) + j * bw + shift) - px;
+          if (sx > wCss) break;
+          if (sx >= 0) { g.moveTo(sx, yTop); g.lineTo(sx, yBot); }
+        }
+      }
+    }
+    g.stroke();
+    // Тёмная фаска у края шахты и светлая кромка
+    g.fillStyle = COL.black;
+    if (side < 0) {
+      g.fillRect(X(innerL - bevel) - px, -pad, bevel * S, tileH + pad * 2);
+      g.fillStyle = th.edge;
+      g.fillRect(X(innerL) - lwEdge - px, -pad, lwEdge, tileH + pad * 2);
+    } else {
+      g.fillRect(X(innerR) - px, -pad, bevel * S, tileH + pad * 2);
+      g.fillStyle = th.edge;
+      g.fillRect(X(innerR + bevel) - px, -pad, lwEdge, tileH + pad * 2);
+    }
+    return cv;
+  }
+  wallTiles = {
+    theme: profile.theme, S: S, DPR: DPR, W: W,
+    left: makeStrip(wL, -1), right: makeStrip(wR, 1),
+    xL: xLeft0, wL: wL, xR: xRight0, wR: wR,
+    tileH: tileH, pad: pad
+  };
+}
+
+function drawWalls() {
+  const camTop = viewCam + viewH;
   const innerL = -SHAFT_HALF - 0.07;
   const innerR = SHAFT_HALF + 0.07;
   const bevel = 0.26; // тёмная фаска вдоль внутренней кромки (в мировых единицах)
   const lwEdge = Math.max(1.5, 0.035 * S);
   const th = THEMES[profile.theme] || THEMES.classic;
+  const q = QUALITY[qualityLevel];
 
-  // Плоскости стен на всю высоту экрана (цвет зависит от выбранной темы)
-  const xFL0 = X(worldLeft) - 2;   // левый край плоскости слева
-  const xFL1 = X(innerL - bevel);  // внутренняя кромка плоскости слева
-  const xFR0 = X(innerR + bevel);  // внутренняя кромка плоскости справа
-  const xFR1 = X(worldRight) + 2;  // правый край плоскости справа
-  ctx.fillStyle = th.wall;
-  ctx.fillRect(xFL0, 0, xFL1 - xFL0, H);
-  ctx.fillRect(xFR0, 0, xFR1 - xFR0, H);
-
-  // Кирпичная текстура: ряды и вертикальные швы вразбежку, строго заподлицо (без выступов)
-  const bw = 2.4, bh = 1.2; // размер кирпича в мировых единицах
-  ctx.save();
-  ctx.strokeStyle = th.mortar;
-  ctx.lineWidth = Math.max(1, 0.022 * S);
-  ctx.beginPath();
-  const k0 = Math.floor(camBottom / bh) - 1;
-  const k1 = Math.ceil(camTop / bh) + 1;
-  for (let k = k0; k <= k1; k++) {
-    const yb = k * bh;
-    const sy = Y(yb);
-    // горизонтальный шов ряда
-    ctx.moveTo(xFL0, sy); ctx.lineTo(xFL1, sy);
-    ctx.moveTo(xFR0, sy); ctx.lineTo(xFR1, sy);
-    // вертикальные швы вразбежку через ряд
-    const shift = (((k % 2) + 2) % 2 === 0) ? 0 : bw * 0.5;
-    const yTop = Y(yb + bh), yBot = sy;
-    // слева — от внутренней кромки наружу
-    for (let j = 0; j < 40; j++) {
-      const sx = X((innerL - bevel) - j * bw - shift);
-      if (sx < xFL0) break;
-      if (sx <= xFL1) { ctx.moveTo(sx, yTop); ctx.lineTo(sx, yBot); }
-    }
-    // справа — от внутренней кромки наружу
-    for (let j = 0; j < 40; j++) {
-      const sx = X((innerR + bevel) + j * bw + shift);
-      if (sx > xFR1) break;
-      if (sx >= xFR0) { ctx.moveTo(sx, yTop); ctx.lineTo(sx, yBot); }
+  if (!wallTiles || wallTiles.theme !== profile.theme || wallTiles.S !== S || wallTiles.DPR !== DPR || wallTiles.W !== W) {
+    buildWallTiles();
+  }
+  const wt = wallTiles;
+  if (wt) {
+    const nTop = Math.floor(camTop / WALL_T) + 2;
+    const nBot = Math.floor(viewCam / WALL_T) - 2;
+    const tileDrawH = wt.tileH + wt.pad * 2;
+    for (let n = nBot; n <= nTop; n++) {
+      // Верх тайла соответствует мировой высоте (n + 1) * WALL_T
+      let y = Y((n + 1) * WALL_T) - wt.pad;
+      y = Math.round(y * DPR) / DPR;
+      ctx.drawImage(wt.left, wt.xL, y, wt.wL, tileDrawH);
+      ctx.drawImage(wt.right, wt.xR, y, wt.wR, tileDrawH);
     }
   }
-  ctx.stroke();
-  ctx.restore();
-
-  // Тёмная фаска у края шахты (часть ровной стены)
-  ctx.fillStyle = COL.black;
-  ctx.fillRect(X(innerL - bevel), 0, bevel * S, H);
-  ctx.fillRect(X(innerR), 0, bevel * S, H);
-
-  // Кромки на границе с шахтой
-  ctx.fillStyle = th.edge;
-  ctx.fillRect(X(innerL) - lwEdge, 0, lwEdge, H);
-  ctx.fillRect(X(innerR + bevel), 0, lwEdge, H);
 
   // Декоративные лампы на стенах и предупреждающие полосатые метки у края шахты
+  if (!q.lamps) return;
   ctx.save();
   const lampStep = 3.6;
-  const k0l = Math.floor(camBottom / lampStep) - 1;
+  const k0l = Math.floor(viewCam / lampStep) - 1;
   const k1l = Math.ceil(camTop / lampStep) + 1;
   for (let k = k0l; k <= k1l; k++) {
     const wy = k * lampStep + 0.6;
@@ -2681,9 +2833,9 @@ function drawWalls() {
       ctx.globalAlpha = 0.85;
       const segs = 3;
       const ph = 0.34 * S;
-      for (let q = 0; q < segs; q++) {
-        ctx.fillStyle = q % 2 === 0 ? COL.red : COL.white;
-        const yy = sy2 + 0.42 * S + q * (ph / segs);
+      for (let q2 = 0; q2 < segs; q2++) {
+        ctx.fillStyle = q2 % 2 === 0 ? COL.red : COL.white;
+        const yy = sy2 + 0.42 * S + q2 * (ph / segs);
         ctx.fillRect(X(innerL) - lwEdge - 0.09 * S, yy, 0.07 * S, ph / segs - 1);
         ctx.fillRect(X(innerR + bevel) + lwEdge + 0.02 * S, yy, 0.07 * S, ph / segs - 1);
       }
@@ -2711,7 +2863,7 @@ function drawPlatforms() {
     const sx = X(p.x), sy = Y(p.y), sw = p.w * S, sh = p.h * S;
 
     // Мягкая тень-подсветка под плитой, если она надёжно видна
-    if (ease <= 0 && p.h > 0) {
+    if (ease <= 0 && p.h > 0 && QUALITY[qualityLevel].shadows) {
       ctx.save();
       ctx.globalAlpha = 0.14;
       ctx.fillStyle = COL.black;
@@ -3557,7 +3709,7 @@ function drawCatFigure() {
   }
   const px = X(rcatX), py = Y(rcatY);
   // Мягкое свечение вокруг кота при активных бонусах и защите
-  if ((state === 'playing' || state === 'paused') && (starT > 0 || rocketT > 0 || x2T > 0 || runShield || magnetT > 0)) {
+  if (QUALITY[qualityLevel].glow && (state === 'playing' || state === 'paused') && (starT > 0 || rocketT > 0 || x2T > 0 || runShield || magnetT > 0)) {
     const gr = S * 1.85;
     ctx.save();
     ctx.globalAlpha = 0.24 + 0.07 * Math.sin(gameTime * 6);
@@ -3928,7 +4080,7 @@ function smoothView() {
 
 function drawOverlayFx() {
   // Виньетка: затемнение краёв экрана для глубины
-  if (vignetteGrad) {
+  if (vignetteGrad && QUALITY[qualityLevel].vignette) {
     ctx.save();
     ctx.fillStyle = vignetteGrad;
     ctx.fillRect(0, 0, W, H);
@@ -4004,8 +4156,8 @@ function applyLefty() {
 
 /* ---------- ВКЛАДКИ МЕНЮ, МАГАЗИН, ПРЕДМЕТЫ ---------- */
 function showTab(name) {
-  const tabMap = { play: tabPlay, shop: tabShop, rewards: tabRewards, settings: tabSettings };
-  const viewMap = { play: viewPlay, shop: viewShop, rewards: viewRewards, settings: viewSettings };
+  const tabMap = { play: tabPlay, shop: tabShop, rewards: tabRewards, leaders: tabLeaders, settings: tabSettings };
+  const viewMap = { play: viewPlay, shop: viewShop, rewards: viewRewards, leaders: viewLeaders, settings: viewSettings };
   for (const k in tabMap) {
     if (tabMap[k]) tabMap[k].classList.toggle('active', k === name);
     if (viewMap[k]) viewMap[k].classList.toggle('hidden', k !== name);
@@ -4022,6 +4174,7 @@ function updateMenuUI() {
   renderEquippedInfo();
   renderDailyUI();
   renderAchUI();
+  renderBoardUI();
   renderSettingsUI();
   applyLefty();
 }
@@ -4215,6 +4368,7 @@ function onItemClick(id) {
 tabPlay.addEventListener('click', function () { initAudio(); sfxPick(); showTab('play'); });
 tabShop.addEventListener('click', function () { initAudio(); sfxPick(); showTab('shop'); updateMenuUI(); });
 if (tabRewards) tabRewards.addEventListener('click', function () { initAudio(); sfxPick(); showTab('rewards'); updateMenuUI(); });
+if (tabLeaders) tabLeaders.addEventListener('click', function () { initAudio(); sfxPick(); showTab('leaders'); updateMenuUI(); });
 if (tabSettings) tabSettings.addEventListener('click', function () { initAudio(); sfxPick(); showTab('settings'); updateMenuUI(); });
 
 function renderSkinsUI() {
@@ -4703,6 +4857,187 @@ if (leftyToggle) leftyToggle.addEventListener('click', function () {
   updateMenuUI();
 });
 
+/* ---------- ЛИДЕРБОРД БЕЗ СЕРВЕРА ---------- */
+// Таблица хранится локально: свой рекорд + результаты друзей, добавленные по ссылке/коду
+const BOARD_MAX = 20;
+
+function sortBoard(arr) {
+  arr.sort(function (a, b) { return b.s - a.s || (a.d || 0) - (b.d || 0); });
+  return arr;
+}
+
+function myName() {
+  return (profile.playerName && profile.playerName.trim()) || 'Ты';
+}
+
+function updateOwnBest(score) {
+  if (!profile.board) profile.board = [];
+  let own = null;
+  for (let i = 0; i < profile.board.length; i++) { if (profile.board[i].me) { own = profile.board[i]; break; } }
+  if (!own) { own = { me: true, n: '', s: 0, d: 0 }; profile.board.push(own); }
+  if (score > own.s) { own.s = score; own.d = Date.now(); }
+  sortBoard(profile.board);
+  if (profile.board.length > BOARD_MAX) profile.board.length = BOARD_MAX;
+}
+
+function addFriendResult(name, score) {
+  if (!profile.board) profile.board = [];
+  name = String(name || '').replace(/[~&#]/g, ' ').trim().slice(0, 14);
+  score = Math.floor(Number(score) || 0);
+  if (!name || score <= 0 || score > 99999) return 'bad';
+  if (name.toLowerCase() === myName().toLowerCase()) name = (name + ' (друг)').slice(0, 14);
+  for (let i = 0; i < profile.board.length; i++) {
+    const e = profile.board[i];
+    if (!e.me && e.n.toLowerCase() === name.toLowerCase()) {
+      if (e.s >= score) return 'exists';
+      e.s = score; e.d = Date.now();
+      sortBoard(profile.board);
+      if (profile.board.length > BOARD_MAX) profile.board.length = BOARD_MAX;
+      return 'updated';
+    }
+  }
+  profile.board.push({ me: false, n: name, s: score, d: Date.now() });
+  sortBoard(profile.board);
+  if (profile.board.length > BOARD_MAX) profile.board.length = BOARD_MAX;
+  return 'added';
+}
+
+function boardCode(name, score) {
+  return encodeURIComponent(String(name).slice(0, 14) + '~' + Math.max(0, Math.floor(score)));
+}
+
+function boardLink(name, score) {
+  const base = location.href.split('#')[0].split('?')[0];
+  return base + '?lb=' + boardCode(name, score);
+}
+
+function parseLb(str) {
+  if (!str) return null;
+  let raw = String(str).trim();
+  const m = raw.match(/[?&#]lb=([^&#\s]+)/);
+  if (m) raw = m[1];
+  else if (/^lb=/i.test(raw)) raw = raw.slice(3);
+  try { raw = decodeURIComponent(raw); } catch (e) { /* ignore */ }
+  const t = raw.lastIndexOf('~');
+  if (t <= 0) return null;
+  const name = raw.slice(0, t).replace(/[~&#]/g, ' ').trim().slice(0, 14);
+  const score = Math.floor(Number(raw.slice(t + 1)));
+  if (!name || !isFinite(score) || score <= 0 || score > 99999) return null;
+  return { name: name, score: score };
+}
+
+function shareBoard() {
+  initAudio();
+  const name = (profile.playerName && profile.playerName.trim()) || 'Игрок';
+  const score = Math.max(profile.best, 1);
+  const link = boardLink(name, score);
+  const text = 'Мой рекорд в игре «Косатка — ввысь за рыбками»: ' + score + ' м. Открой ссылку — я добавлюсь в твой лидерборд:';
+  if (navigator.share) {
+    navigator.share({ title: 'Косатка — ввысь за рыбками', text: text, url: link }).catch(function () {});
+    return;
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text + ' ' + link).then(function () { showToast('Ссылка с рекордом скопирована'); }).catch(function () { showToast('Скопируй код: ' + name + '~' + score); });
+  } else {
+    showToast('Скопируй код: ' + name + '~' + score);
+  }
+}
+
+function importBoardCode(str) {
+  const res = parseLb(str);
+  if (!res) { showToast('Не похоже на код или ссылку друга'); sfxDeny(); return false; }
+  if (res.name.toLowerCase() === myName().toLowerCase()) { showToast('Это твой собственный результат'); sfxDeny(); return false; }
+  const r = addFriendResult(res.name, res.score);
+  saveProfile();
+  if (r === 'added') { showToast('В таблицу добавлен: ' + res.name + ' — ' + res.score + ' м'); sfxHeart(); }
+  else if (r === 'updated') { showToast(res.name + ' обновил рекорд: ' + res.score + ' м'); sfxHeart(); }
+  else if (r === 'exists') { showToast('У ' + res.name + ' уже есть результат выше'); sfxDeny(); }
+  else { showToast('Не удалось добавить результат'); sfxDeny(); }
+  updateMenuUI();
+  return r === 'added' || r === 'updated';
+}
+
+// При открытии игры по ссылке с рекордом (?lb=Имя~123) результат друга сам попадает в локальный лидерборд
+function importFromUrl() {
+  try {
+    const href = location.href;
+    const m = href.match(/[?&#]lb=([^&#\s]+)/);
+    if (!m) return;
+    const res = parseLb(m[1]);
+    if (res) {
+      if (res.name.toLowerCase() === myName().toLowerCase()) res.name = (res.name + ' (друг)').slice(0, 14);
+      const r = addFriendResult(res.name, res.score);
+      if (r === 'added' || r === 'updated') {
+        saveProfile();
+        showToast('В лидерборд добавлен: ' + res.name + ' — ' + res.score + ' м');
+      }
+    }
+    if (window.history && history.replaceState) {
+      const clean = href.split('#')[0].split('?')[0] + (location.hash || '');
+      history.replaceState(null, '', clean);
+    }
+  } catch (e) { /* ignore */ }
+}
+
+function renderBoardUI() {
+  if (lbBestEl) lbBestEl.textContent = String(profile.best);
+  if (lbNameEl && document.activeElement !== lbNameEl) lbNameEl.value = profile.playerName || '';
+  if (!lbListEl) return;
+  lbListEl.innerHTML = '';
+  const arr = sortBoard((profile.board || []).slice());
+  if (!arr.length) {
+    const empty = document.createElement('p');
+    empty.className = 'keys';
+    empty.textContent = 'Пока пусто: поставь рекорд и поделись ссылкой с друзьями.';
+    lbListEl.appendChild(empty);
+    return;
+  }
+  for (let i = 0; i < arr.length; i++) {
+    const e = arr[i];
+    const row = document.createElement('div');
+    row.className = 'lb-card' + (e.me ? ' me' : '');
+    const pl = document.createElement('span');
+    pl.className = 'lb-place' + (i === 0 ? ' top' : '');
+    pl.textContent = String(i + 1);
+    const info = document.createElement('div');
+    info.className = 'item-info';
+    const nm = document.createElement('span');
+    nm.className = 'item-name';
+    nm.textContent = e.me ? (myName() + ' (ты)') : e.n;
+    const ds = document.createElement('span');
+    ds.className = 'item-desc';
+    ds.textContent = e.me ? 'твой рекорд' : 'друг по ссылке';
+    info.appendChild(nm);
+    info.appendChild(ds);
+    const sc2 = document.createElement('span');
+    sc2.className = 'item-price';
+    sc2.textContent = e.s + ' м';
+    row.appendChild(pl);
+    row.appendChild(info);
+    row.appendChild(sc2);
+    lbListEl.appendChild(row);
+  }
+}
+
+if (lbNameEl) lbNameEl.addEventListener('input', function () {
+  profile.playerName = lbNameEl.value.replace(/[~&#]/g, ' ').trim().slice(0, 14);
+  saveProfile();
+  renderBoardUI();
+});
+if (lbShareBtn) lbShareBtn.addEventListener('click', function () { sfxPick(); shareBoard(); });
+if (lbImportBtn) lbImportBtn.addEventListener('click', function () {
+  initAudio();
+  if (!lbImportEl) return;
+  if (importBoardCode(lbImportEl.value)) lbImportEl.value = '';
+});
+if (lbImportEl) lbImportEl.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (lbImportBtn) lbImportBtn.click();
+  }
+});
+
 /* ---------- ПОДЕЛИТЬСЯ ИГРОЙ ---------- */
 function shareText(text) {
   initAudio();
@@ -4837,6 +5172,7 @@ function gameOver() {
   const sc = score;
   const isBest = sc > profile.best;
   if (isBest) profile.best = sc;
+  if (profile.best > 0) updateOwnBest(profile.best);
   profile.stats.runs++;
   if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
   bumpDaily('runs', 1);
@@ -4905,17 +5241,41 @@ function frame(now) {
   let dt = (now - lastT) / 1000;
   lastT = now;
   if (dt < 0) dt = 0;
-  if (dt > 0.1) dt = 0.1;
+  if (dt > 0.25) dt = 0.25;
+
+  // Автоподбор качества: в энергосбережении iPhone кадры тяжелеют — снижаем DPR и эффекты,
+  // чтобы игра не «плыла». Гравитация и скорости при этом не меняются (фиксированный шаг физики прежний).
+  if (state !== 'paused' && !document.hidden) {
+    perfAcc += dt; perfFrames++;
+    if (perfFrames >= 30) {
+      const avg = perfAcc / perfFrames;
+      perfAcc = 0; perfFrames = 0;
+      if (avg > 0.038) { perfSlowStreak++; perfFastStreak = 0; }
+      else if (avg < 0.021) { perfFastStreak++; perfSlowStreak = 0; }
+      else { perfSlowStreak = 0; perfFastStreak = 0; }
+      if (perfSlowStreak >= 2 && qualityLevel < QUALITY.length - 1) {
+        setQuality(qualityLevel + 1);
+        perfSlowStreak = 0; perfFastStreak = 0;
+        perfBlockUpgradeUntil = now + 45000;
+      } else if (perfFastStreak >= 10 && qualityLevel > 0 && now > perfBlockUpgradeUntil) {
+        setQuality(qualityLevel - 1);
+        perfFastStreak = 0; perfSlowStreak = 0;
+      }
+    }
+  }
+
   if (state !== 'paused' && slowmoT > 0) slowmoT = Math.max(0, slowmoT - dt);
   if (state !== 'paused') acc += dt * (slowmoT > 0 ? 0.45 : 1); // на паузе не накапливаем время; замедление растягивает время
+  // Догоняем реальное время до 0.25 с за кадр (30 шагов физики): при 10–20 fps игра идёт с той же скоростью,
+  // а не превращается в слоу-мо
   let guard = 0;
-  while (acc >= STEP && guard < 10) {
+  const maxSteps = Math.round(0.25 / STEP) + 1;
+  while (acc >= STEP && guard < maxSteps) {
     fixedUpdate(STEP);
     acc -= STEP;
     guard++;
   }
-  // При сильной просадке кадров не «догоняем» рывками: сбрасываем долг и клампим остаток
-  if (guard >= 10) acc = 0;
+  if (guard >= maxSteps) acc = 0;
   if (acc > STEP) acc = STEP;
   render();
 }
@@ -4933,6 +5293,7 @@ function frame(now) {
 
 /* ==================== 13. СТАРТ ==================== */
 loadProfile();
+importFromUrl();
 buildSprites();
 resize();
 applyMuteUI();
@@ -4993,7 +5354,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '10';
+const APP_VERSION = '11';
 let updatePending = false;
 let updateReloading = false;
 
