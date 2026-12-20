@@ -1,8 +1,10 @@
 /* Service worker: офлайн-кэш для PWA «Косатка — ввысь за рыбками» */
-const CACHE_NAME = 'kosatka-v15';
+const CACHE_NAME = 'kosatka-v17';
 const ASSETS = [
   './',
   './index.html',
+  './boss.js',
+  './music.js',
   './version.json',
   './manifest.json',
   './icon.png',

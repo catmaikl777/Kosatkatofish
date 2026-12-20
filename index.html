@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
-<script src="https://yandex.ru/games/sdk/v2"></script>
+<!-- SDK Яндекса подключается только при запуске внутри платформы. -->
 <style>
 /* ==================== ПАЛИТРА: только чёрный, белый, красный, синий ==================== */
 :root {
@@ -283,7 +283,7 @@ html.standalone .overlay {
         <button id="playBtn" class="btn-main" type="button">ИГРАТЬ</button>
         <div class="balance">Рыбок: <span id="fishBal">0</span></div>
         <div id="equipped" class="equipped"></div>
-        <p class="keys">Палец или мышь — свайп в нужную сторону<br>Стрелки / WASD — импульс с клавиатуры<br>Esc / P — пауза</p>
+        <p class="keys">Палец или мышь — свайп в нужную сторону<br>Стрелки / WASD — импульс с клавиатуры<br>Esc / P — пауза<br>Каждые 500 м — босс: коснись синей бомбы, чтобы отбить её</p>
       </div>
 
       <div id="viewShop" class="tab-view hidden">
@@ -407,6 +407,8 @@ html.standalone .overlay {
   <div id="toast"></div>
 </div>
 
+<script src="boss.js"></script>
+<script src="music.js"></script>
 <script>
 'use strict';
 
@@ -930,19 +932,7 @@ function sfxRocket() {
 // старт испытания
 function sfxTrial() { seq8('square', [523, 523, 698, 880], 0.09, 0.07); }
 
-// 8-битная фоновая музыка (синтез, без файлов)
-const MUSIC_LEAD = [523, 0, 659, 784, 880, 0, 784, 659, 523, 0, 587, 659, 698, 0, 659, 587, 523, 0, 659, 784, 880, 0, 988, 880, 784, 659, 587, 523, 440, 0, 523, 0];
-const MUSIC_BASS = [131, 0, 0, 0, 196, 0, 0, 0, 131, 0, 0, 0, 220, 0, 0, 0, 110, 0, 0, 0, 175, 0, 0, 0, 131, 0, 0, 0, 196, 0, 0, 0];
-let musicStep = 0;
-function musicTick() {
-  if (!profile.music || !audioCtx || audioCtx.state !== 'running' || profile.muted) return;
-  if (state === 'paused' || state === 'gameover') return;
-  const f = MUSIC_LEAD[musicStep], b = MUSIC_BASS[musicStep];
-  if (f) tone8('square', f, f, 0.16, 0.022, 0);
-  if (b) tone8('triangle', b, b, 0.38, 0.05, 0);
-  musicStep = (musicStep + 1) % 32;
-}
-setInterval(musicTick, 180);
+// Аранжировки обычного уровня и боя синтезируются в music.js.
 
 function applyMuteUI() {
   muteBtn.textContent = profile.muted ? 'Звук: выкл' : 'Звук: вкл';
@@ -1042,6 +1032,7 @@ function resetCat() {
 }
 
 function resetWorld() {
+  resetBoss();
   platforms = [{ x: -4.6, y: 0, w: 9.2, h: 0.8, side: 0, floor: true, kind: 'normal' }];
   saws = [];
   lasers = [];
@@ -1676,7 +1667,8 @@ function simulateCat(dt) {
     }
   }
 
-  // Платформы
+  // Во время боя вместо платформ — границы арены и отскок снизу.
+  if (boss) containBossPlayer();
   for (let i = 0; i < platforms.length; i++) collidePlatform(platforms[i]);
 
   // Страховка от выталкивания в стену
@@ -2321,10 +2313,21 @@ function fixedUpdate(dt) {
     }
   }
 
+  // Проверяем достигнутую отметку до физики: падение на долю метра
+  // не должно отменять уже достигнутый рубеж.
+  if (state === 'playing' && !boss && cat.y - 1 >= nextBossScore) startBoss();
   simulateCat(dt);
   updateEntities(dt);
 
   if (state === 'playing') {
+    if (boss) {
+      updateBoss(dt);
+      return; // камера, высота, испытания и генерация заморожены на время боя
+    }
+    if (Math.floor(cat.y - 1) >= nextBossScore) {
+      startBoss();
+      return;
+    }
     updateCamera(dt);
     const camTop = camBottom + viewH;
     generateUpTo(camTop + 26);
@@ -4149,8 +4152,9 @@ function render() {
   ctx.fillStyle = COL.black;
   ctx.fillRect(-Math.abs(sx) - 2, -Math.abs(sy) - 2, W + Math.abs(sx) * 2 + 4, H + Math.abs(sy) * 2 + 4);
   smoothView();
-  drawBackground();
+  if (!boss) drawBackground();
   drawWalls();
+  drawBoss();
   drawPlatforms();
   drawWinds();
   drawFishChains();
@@ -4169,6 +4173,7 @@ function render() {
   drawOverlayFx();
   if (state === 'playing' || state === 'paused') drawHUD();
   drawBanner();
+  if (boss && (state === 'playing' || state === 'paused')) drawBossHUD();
 }
 
 /* ==================== 11. ИНТЕРФЕЙС (МЕНЮ, СКИНЫ, GAME OVER) ==================== */
@@ -5544,15 +5549,23 @@ let adPlayMs = 0;
 let adShowing = false;
 
 function initYandexSdk() {
-  if (typeof YaGames === 'undefined' || !YaGames || typeof YaGames.init !== 'function') return;
-  YaGames.init().then(function (sdk) {
-    ysdk = sdk;
-    try {
-      if (ysdk.features && ysdk.features.LoadingAPI && typeof ysdk.features.LoadingAPI.ready === 'function') {
-        ysdk.features.LoadingAPI.ready();
+  // SDK требует родительское окно платформы; на локальном сайте его нет.
+  if (window.parent === window) return;
+  function connect() {
+    if (typeof YaGames === 'undefined' || !YaGames || typeof YaGames.init !== 'function') return;
+    Promise.resolve().then(function () { return YaGames.init(); }).then(function (sdk) {
+      ysdk = sdk;
+      if (sdk.features && sdk.features.LoadingAPI && typeof sdk.features.LoadingAPI.ready === 'function') {
+        return sdk.features.LoadingAPI.ready();
       }
-    } catch (e) { /* ignore */ }
-  }).catch(function () { /* без SDK игра работает как обычный сайт */ });
+    }).catch(function () { /* без SDK игра работает как обычный сайт */ });
+  }
+  if (typeof YaGames !== 'undefined') { connect(); return; }
+  const script = document.createElement('script');
+  script.src = 'https://yandex.ru/games/sdk/v2';
+  script.onload = connect;
+  script.onerror = function () { /* офлайн: игра без рекламы */ };
+  document.head.appendChild(script);
 }
 
 function adSdkReady() {
@@ -5708,7 +5721,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '15';
+const APP_VERSION = '17';
 let updatePending = false;
 let updateReloading = false;
 

@@ -1,0 +1,23 @@
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const src=fs.readFileSync('music.js','utf8');
+const events=[];
+const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){},setTargetAtTime(){}});
+const ctx={currentTime:0,state:'running',createGain(){return {gain:param(),connect(){},disconnect(){}}},createOscillator(){return {frequency:param(),connect(){},disconnect(){},start(t){events.push({t,type:this.type})},stop(){}}}};
+const s={assert,Math,Set,setInterval(){},setTimeout(fn){fn()},audioCtx:ctx,masterGain:{},document:{hidden:false},profile:{music:true,muted:false},state:'playing',boss:null};
+vm.createContext(s);vm.runInContext(src,s);
+const run=code=>vm.runInContext(code,s);
+run('musicTick();assert.equal(musicMode,"climb");');assert(events.length>0);
+const normal=events.length;s.state='paused';run('musicTick();assert.equal(musicBus,null);');assert.equal(events.length,normal);
+s.state='playing';s.boss={hp:5};ctx.currentTime=1;run('musicTick();assert.equal(musicMode,"boss");assert(musicStep<=1);');
+const bossCount=events.length;run('musicArrange(0,2,.1,true,false)');const calm=events.length-bossCount;
+const beforeUrgent=events.length;run('musicArrange(0,2,.1,true,true)');assert(events.length-beforeUrgent>calm);
+s.boss=null;ctx.currentTime=3;run('musicTick();assert.equal(musicMode,"climb");');
+for(const key of ['music','muted']){s.profile[key]=key==='muted';run('musicTick();assert.equal(musicBus,null);');s.profile[key]=key==='music';ctx.currentTime++;run('musicTick()');}
+s.document.hidden=true;run('musicTick();assert.equal(musicBus,null);');s.document.hidden=false;
+s.state='gameover';const n=events.length;run('musicTick()');assert.equal(events.length,n);
+s.state='playing';ctx.currentTime=20;run('musicTick()');assert(events.slice(n).every(e=>e.t>=20));
+const phrases=run('MUSIC_PHRASES.map(p=>p.join(","))');assert.equal(new Set(phrases).size,4);
+run('stopMusic();audioCtx=null;musicTick();');
+const html=fs.readFileSync('index.html','utf8');assert(html.includes('<script src="music.js"></script>'));assert(!html.includes('setInterval(musicTick, 180)'));
+assert(fs.readFileSync('sw.js','utf8').includes("'./music.js'"));
+console.log('PASS: music arrangements, boss switch, low-HP layer, exit, pause, mute, music toggle, hidden, gameover, no catch-up burst, offline asset');
