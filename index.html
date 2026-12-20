@@ -199,6 +199,9 @@ html.standalone .overlay {
 .lb-card.me { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
 .lb-place { flex: 0 0 24px; font-size: 15px; font-weight: 900; text-align: center; color: var(--white); }
 .lb-place.top { color: var(--red); }
+.lb-cloud-btns { display: flex; gap: 8px; width: 100%; align-items: stretch; }
+.lb-cloud-btns .item-card { flex: 1; min-width: 0; }
+.lb-cloud-btns .toggle { min-width: 92px; }
 .themes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%; }
 .theme-card {
   font-family: inherit; color: var(--white); background: var(--black);
@@ -310,12 +313,31 @@ html.standalone .overlay {
         <h2 class="shop-title">ЛИДЕРЫ</h2>
         <div class="balance">Твой рекорд: <span id="lbBest">0</span> м</div>
         <div class="set-row">
-          <span class="lbl">Твоё имя<span class="item-desc">так тебя увидят друзья</span></span>
+          <span class="lbl">Твоё имя<span class="item-desc">так тебя увидят в рейтинге</span></span>
           <input id="lbName" class="lb-input lb-name" type="text" maxlength="14" placeholder="Ты" autocomplete="off">
         </div>
+
+        <div class="shop-section">Общий рейтинг (Firebase)</div>
+        <p id="lbCloudStatus" class="keys">Проверяем подключение…</p>
+        <div id="lbCloudList" class="items"></div>
+        <div class="lb-cloud-btns">
+          <button id="lbCloudSubmit" class="item-card" type="button">
+            <div class="item-info">
+              <span class="item-name">Отправить рекорд</span>
+              <span class="item-desc">В общий рейтинг Firebase</span>
+            </div>
+            <span class="item-check">↑</span>
+          </button>
+          <button id="lbCloudRefresh" class="toggle" type="button">Обновить</button>
+        </div>
+        <div id="fbUrlRow" class="lb-import">
+          <input id="fbUrlInput" class="lb-input" type="text" maxlength="160" placeholder="URL базы Firebase" autocomplete="off">
+          <button id="fbUrlSave" class="toggle" type="button">Подключить</button>
+        </div>
+
+        <div class="shop-section">Друзья по ссылке (локально)</div>
         <div id="lbList" class="items"></div>
-        <div class="shop-section">Друзья без сервера</div>
-        <p class="keys">Отправь другу ссылку со своим рекордом — когда он откроет игру, твой результат появится в его таблице. Так можно собрать лидерборд друзей совсем без сервера.</p>
+        <p class="keys">Отправь другу ссылку со своим рекордом — когда он откроет игру, твой результат появится в его таблице.</p>
         <button id="lbShareBtn" class="item-card" type="button">
           <div class="item-info">
             <span class="item-name">Поделиться рекордом</span>
@@ -551,6 +573,13 @@ const lbNameEl = document.getElementById('lbName');
 const lbShareBtn = document.getElementById('lbShareBtn');
 const lbImportEl = document.getElementById('lbImport');
 const lbImportBtn = document.getElementById('lbImportBtn');
+const lbCloudStatusEl = document.getElementById('lbCloudStatus');
+const lbCloudListEl = document.getElementById('lbCloudList');
+const lbCloudSubmitBtn = document.getElementById('lbCloudSubmit');
+const lbCloudRefreshBtn = document.getElementById('lbCloudRefresh');
+const fbUrlRowEl = document.getElementById('fbUrlRow');
+const fbUrlInputEl = document.getElementById('fbUrlInput');
+const fbUrlSaveBtn = document.getElementById('fbUrlSave');
 
 let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
 // Безопасные зоны iPhone: вырез/«шапка» сверху, home indicator снизу, вырезы в ландшафте
@@ -682,7 +711,8 @@ function freshProfile() {
     stats: { runs: 0, fishTotal: 0, maxCombo: 0, trials: 0 },
     achievements: {},
     daily: { day: '', streak: 0, tasks: [], bonusClaimed: false },
-    playerName: '', board: []
+    playerName: '', board: [],
+    uid: '', fbUrl: '', fbTop: [], fbTopTs: 0, fbPending: false
   };
 }
 let profile = freshProfile();
@@ -761,6 +791,21 @@ function loadProfile() {
     for (let i = 0; i < p.board.length; i++) {
       if (p.board[i].me && p.board[i].s > p.best) p.best = p.board[i].s;
     }
+    // Firebase: анонимный id, URL базы (если не задан в коде), кэш облачного топа и очередь отправки
+    p.uid = typeof d.uid === 'string' ? d.uid.replace(/[^a-z0-9]/gi, '').slice(0, 24) : '';
+    p.fbUrl = typeof d.fbUrl === 'string' ? d.fbUrl.trim().slice(0, 160) : '';
+    if (Array.isArray(d.fbTop)) {
+      for (let i = 0; i < d.fbTop.length && i < 20; i++) {
+        const it = d.fbTop[i];
+        if (!it || typeof it !== 'object') continue;
+        const fs = Math.max(0, Math.min(99999, Math.floor(Number(it.score) || 0)));
+        if (!fs) continue;
+        const fn = String(it.name || 'Игрок').replace(/[~&#]/g, ' ').trim().slice(0, 14) || 'Игрок';
+        p.fbTop.push({ uid: typeof it.uid === 'string' ? it.uid.slice(0, 24) : '', name: fn, score: fs });
+      }
+    }
+    p.fbTopTs = Math.max(0, Number(d.fbTopTs) || 0);
+    p.fbPending = !!d.fbPending;
     profile = p;
   } catch (e) { /* хранилище недоступно — играем без сохранения */ }
 }
@@ -4368,7 +4413,13 @@ function onItemClick(id) {
 tabPlay.addEventListener('click', function () { initAudio(); sfxPick(); showTab('play'); });
 tabShop.addEventListener('click', function () { initAudio(); sfxPick(); showTab('shop'); updateMenuUI(); });
 if (tabRewards) tabRewards.addEventListener('click', function () { initAudio(); sfxPick(); showTab('rewards'); updateMenuUI(); });
-if (tabLeaders) tabLeaders.addEventListener('click', function () { initAudio(); sfxPick(); showTab('leaders'); updateMenuUI(); });
+if (tabLeaders) tabLeaders.addEventListener('click', function () {
+  initAudio(); sfxPick(); showTab('leaders'); updateMenuUI();
+  if (fbBase()) {
+    fbFlushPending();
+    if (!fbLoading && Date.now() - fbLastFetch > 15000) fbFetchTop(false);
+  }
+});
 if (tabSettings) tabSettings.addEventListener('click', function () { initAudio(); sfxPick(); showTab('settings'); updateMenuUI(); });
 
 function renderSkinsUI() {
@@ -4857,7 +4908,124 @@ if (leftyToggle) leftyToggle.addEventListener('click', function () {
   updateMenuUI();
 });
 
-/* ---------- ЛИДЕРБОРД БЕЗ СЕРВЕРА ---------- */
+/* ---------- ОБЛАЧНЫЙ ЛИДЕРБОРД FIREBASE (Realtime Database через REST, без SDK) ---------- */
+// Впиши сюда URL своей Realtime Database, например:
+//   'https://kosatka-xxxx-default-rtdb.europe-west1.firebasedatabase.app'
+// Пока строка пустая, URL можно указать прямо во вкладке «Лидеры» — он сохранится на устройстве.
+const FIREBASE_URL = '';
+const FB_BOARD_PATH = 'leaderboard';
+let fbStatus = 'idle'; // idle | loading | ok | error | offline | cache | unconfigured
+let fbLoading = false;
+let fbLastFetch = 0;
+let fbTop = []; // последний загруженный общий рейтинг (в памяти)
+
+function fbBase() {
+  return ((FIREBASE_URL || profile.fbUrl || '') + '').trim().replace(/\/+$/, '');
+}
+
+function fbEnsureUid() {
+  if (!profile.uid) {
+    profile.uid = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+    saveProfile();
+  }
+  return profile.uid;
+}
+
+function fbSanitizeTop(data) {
+  const arr = [];
+  if (data && typeof data === 'object') {
+    for (const k in data) {
+      const v = data[k];
+      if (!v || typeof v !== 'object') continue;
+      const sc = Math.floor(Number(v.score) || 0);
+      if (sc <= 0 || sc > 99999) continue;
+      const nm = String(v.name || 'Игрок').replace(/[~&#]/g, ' ').trim().slice(0, 14) || 'Игрок';
+      arr.push({ uid: String(k).slice(0, 24), name: nm, score: sc, ts: Number(v.ts) || 0 });
+    }
+  }
+  arr.sort(function (a, b) { return b.score - a.score || a.ts - b.ts; });
+  return arr.slice(0, 20);
+}
+
+function fbFetchTop(silent) {
+  const base = fbBase();
+  if (!base) { fbStatus = 'unconfigured'; renderBoardUI(); return; }
+  if (fbLoading) return;
+  if (!navigator.onLine) {
+    fbStatus = (profile.fbTop && profile.fbTop.length) ? 'cache' : 'offline';
+    renderBoardUI();
+    return;
+  }
+  fbLoading = true;
+  fbStatus = 'loading';
+  if (!silent) renderBoardUI();
+  const url = base + '/' + FB_BOARD_PATH + '.json?orderBy=' + encodeURIComponent('"score"') + '&limitToLast=20';
+  fetch(url, { cache: 'no-store' }).then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.json();
+  }).then(function (data) {
+    fbLoading = false;
+    fbLastFetch = Date.now();
+    fbTop = fbSanitizeTop(data);
+    profile.fbTop = fbTop.map(function (e) { return { uid: e.uid, name: e.name, score: e.score }; });
+    profile.fbTopTs = Date.now();
+    saveProfile();
+    fbStatus = 'ok';
+    renderBoardUI();
+  }).catch(function () {
+    fbLoading = false;
+    fbStatus = 'error';
+    renderBoardUI();
+  });
+}
+
+function fbSubmit(silent) {
+  const base = fbBase();
+  if (!base) {
+    fbStatus = 'unconfigured';
+    if (!silent) { showToast('Firebase не настроен — укажи URL базы во вкладке «Лидеры»'); sfxDeny(); }
+    renderBoardUI();
+    return;
+  }
+  const sc = Math.floor(Number(profile.best) || 0);
+  if (sc <= 0) { if (!silent) { showToast('Сначала поставь рекорд'); sfxDeny(); } return; }
+  const uid = fbEnsureUid();
+  const nm = ((profile.playerName && profile.playerName.trim()) || 'Игрок').slice(0, 14);
+  const body = JSON.stringify({ name: nm, score: sc, ts: Date.now() });
+  if (!navigator.onLine) {
+    profile.fbPending = true;
+    saveProfile();
+    fbStatus = 'offline';
+    if (!silent) showToast('Нет сети — отправим, когда появится интернет');
+    renderBoardUI();
+    return;
+  }
+  // text/plain — простой CORS-запрос без предварительной проверки (preflight); Firebase RTDB принимает JSON в теле
+  fetch(base + '/' + FB_BOARD_PATH + '/' + encodeURIComponent(uid) + '.json', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: body
+  }).then(function (r) {
+    if (!r.ok) throw new Error('http ' + r.status);
+    return r.text();
+  }).then(function () {
+    profile.fbPending = false;
+    saveProfile();
+    if (!silent) showToast('Рекорд отправлен в общий рейтинг!');
+    fbFetchTop(true);
+    renderBoardUI();
+  }).catch(function () {
+    fbStatus = 'error';
+    if (!silent) showToast('Не удалось отправить — проверь интернет, URL и правила базы');
+    renderBoardUI();
+  });
+}
+
+function fbFlushPending() {
+  if (profile.fbPending && fbBase() && navigator.onLine && profile.best > 0) fbSubmit(true);
+}
+
+/* ---------- ЛОКАЛЬНЫЙ ЛИДЕРБОРД (свои рекорды и друзья по ссылке) ---------- */
 // Таблица хранится локально: свой рекорд + результаты друзей, добавленные по ссылке/коду
 const BOARD_MAX = 20;
 
@@ -4982,6 +5150,71 @@ function importFromUrl() {
 function renderBoardUI() {
   if (lbBestEl) lbBestEl.textContent = String(profile.best);
   if (lbNameEl && document.activeElement !== lbNameEl) lbNameEl.value = profile.playerName || '';
+
+  // --- Облачный рейтинг Firebase ---
+  const base = fbBase();
+  if (fbUrlRowEl) fbUrlRowEl.classList.toggle('hidden', !!FIREBASE_URL);
+  if (fbUrlInputEl && document.activeElement !== fbUrlInputEl) fbUrlInputEl.value = profile.fbUrl || '';
+  const cached = (profile.fbTop && profile.fbTop.length) ? profile.fbTop : null;
+  const cloudList = (fbTop && fbTop.length) ? fbTop : (cached || []);
+  if (fbStatus === 'idle' && !base) fbStatus = 'unconfigured';
+  if (lbCloudStatusEl) {
+    let st = '', col = 'var(--white)';
+    if (!base) {
+      st = 'Firebase не настроен. Вставь URL Realtime Database в поле ниже (или в FIREBASE_URL в коде) — и общий рейтинг заработает.';
+    } else if (fbStatus === 'loading' && !cloudList.length) {
+      st = 'Загрузка общего рейтинга…';
+    } else if (fbStatus === 'error' || fbStatus === 'offline') {
+      st = cloudList.length ? 'Нет связи с Firebase — показан сохранённый кэш.' : 'Не удалось связаться с Firebase: проверь интернет, URL базы и правила доступа.';
+      col = 'var(--red)';
+    } else if (fbStatus === 'ok' || fbStatus === 'cache') {
+      st = 'Общий рейтинг обновлён' + (profile.fbTopTs ? ' в ' + new Date(profile.fbTopTs).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }) : '');
+      col = 'var(--blue)';
+    } else {
+      st = 'Общий рейтинг Firebase';
+    }
+    if (profile.fbPending && base) st += ' · есть неотправленный результат';
+    lbCloudStatusEl.textContent = st;
+    lbCloudStatusEl.style.color = col;
+  }
+  if (lbCloudListEl) {
+    lbCloudListEl.innerHTML = '';
+    if (cloudList.length) {
+      for (let i = 0; i < cloudList.length; i++) {
+        const e = cloudList[i];
+        const mine = !!e.uid && e.uid === profile.uid;
+        const row = document.createElement('div');
+        row.className = 'lb-card' + (mine ? ' me' : '');
+        const pl = document.createElement('span');
+        pl.className = 'lb-place' + (i === 0 ? ' top' : '');
+        pl.textContent = String(i + 1);
+        const info = document.createElement('div');
+        info.className = 'item-info';
+        const nm = document.createElement('span');
+        nm.className = 'item-name';
+        nm.textContent = mine ? (myName() + ' (ты)') : e.name;
+        const ds = document.createElement('span');
+        ds.className = 'item-desc';
+        ds.textContent = mine ? 'твой рекорд' : 'общий рейтинг';
+        info.appendChild(nm);
+        info.appendChild(ds);
+        const sc2 = document.createElement('span');
+        sc2.className = 'item-price';
+        sc2.textContent = e.score + ' м';
+        row.appendChild(pl);
+        row.appendChild(info);
+        row.appendChild(sc2);
+        lbCloudListEl.appendChild(row);
+      }
+    } else if (base) {
+      const msg = document.createElement('p');
+      msg.className = 'keys';
+      msg.textContent = fbStatus === 'loading' ? 'Загрузка…' : (fbStatus === 'error' ? 'Список пуст.' : 'Пока никто не отправил результат — будь первым!');
+      lbCloudListEl.appendChild(msg);
+    }
+  }
+
+  // --- Локальная таблица: свой рекорд и друзья по ссылке ---
   if (!lbListEl) return;
   lbListEl.innerHTML = '';
   const arr = sortBoard((profile.board || []).slice());
@@ -5036,6 +5269,43 @@ if (lbImportEl) lbImportEl.addEventListener('keydown', function (e) {
     e.stopPropagation();
     if (lbImportBtn) lbImportBtn.click();
   }
+});
+if (lbCloudSubmitBtn) lbCloudSubmitBtn.addEventListener('click', function () {
+  initAudio();
+  sfxPick();
+  fbSubmit(false);
+});
+if (lbCloudRefreshBtn) lbCloudRefreshBtn.addEventListener('click', function () {
+  initAudio();
+  sfxPick();
+  fbFetchTop(false);
+});
+if (fbUrlSaveBtn) fbUrlSaveBtn.addEventListener('click', function () {
+  initAudio();
+  if (!fbUrlInputEl) return;
+  let v = fbUrlInputEl.value.trim();
+  if (v) {
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    v = v.replace(/\/+$/, '');
+    if (!/^https?:\/\/[^\s/?#]+$/i.test(v)) { showToast('Некорректный URL базы Firebase'); sfxDeny(); return; }
+  }
+  profile.fbUrl = v;
+  fbStatus = 'idle'; fbTop = []; profile.fbTop = []; profile.fbTopTs = 0; profile.fbPending = false;
+  saveProfile();
+  showToast(v ? 'Firebase подключён' : 'URL базы очищен');
+  sfxPick();
+  fbFetchTop(false);
+  if (!v) renderBoardUI();
+});
+if (fbUrlInputEl) fbUrlInputEl.addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    e.stopPropagation();
+    if (fbUrlSaveBtn) fbUrlSaveBtn.click();
+  }
+});
+window.addEventListener('online', function () {
+  if (fbBase()) { fbFlushPending(); fbFetchTop(true); }
 });
 
 /* ---------- ПОДЕЛИТЬСЯ ИГРОЙ ---------- */
@@ -5173,6 +5443,8 @@ function gameOver() {
   const isBest = sc > profile.best;
   if (isBest) profile.best = sc;
   if (profile.best > 0) updateOwnBest(profile.best);
+  // Новый рекорд сразу уходит в облачный рейтинг Firebase (если база настроена; без всплывашек)
+  if (isBest && profile.best > 0 && fbBase()) fbSubmit(true);
   profile.stats.runs++;
   if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
   bumpDaily('runs', 1);
@@ -5299,6 +5571,8 @@ resize();
 applyMuteUI();
 showTab('play');
 updateMenuUI();
+// Если база Firebase настроена — подтягиваем общий рейтинг и досылаем отложенный результат
+if (fbBase()) { fbFlushPending(); fbFetchTop(true); }
 resetWorld();
 resetCat();
 requestAnimationFrame(frame);
@@ -5354,7 +5628,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '11';
+const APP_VERSION = '12';
 let updatePending = false;
 let updateReloading = false;
 
