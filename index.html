@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://yandex.ru/games/sdk/v2"></script>
 <style>
 /* ==================== ПАЛИТРА: только чёрный, белый, красный, синий ==================== */
 :root {
@@ -5447,7 +5448,7 @@ function pauseGame() {
 }
 
 function resumeGame() {
-  if (state !== 'paused') return;
+  if (state !== 'paused' || adShowing) return;
   state = 'playing';
   acc = 0;
   // После паузы камера и кот начинают с текущих позиций без скачка интерполяции
@@ -5478,6 +5479,8 @@ function frame(now) {
   lastT = now;
   if (dt < 0) dt = 0;
   if (dt > 0.25) dt = 0.25;
+  // Короткая реклама раз в 2 минуты активной игры: во время неё игра стоит на паузе
+  updateTimedAd(dt);
 
   // Автоподбор качества: в энергосбережении iPhone кадры тяжелеют — снижаем DPR и эффекты,
   // чтобы игра не «плыла». Гравитация и скорости при этом не меняются (фиксированный шаг физики прежний).
@@ -5527,6 +5530,59 @@ function frame(now) {
   document.head.appendChild(iconLink);
 })();
 
+/* ==================== YANDEX GAMES SDK И РЕКЛАМА ==================== */
+let ysdk = null;
+const AD_PERIOD_MS = 120000; // короткая (fullscreen) реклама — не чаще раза в 2 минуты
+let adPlayMs = 0;
+let adShowing = false;
+
+function initYandexSdk() {
+  if (typeof YaGames === 'undefined' || !YaGames || typeof YaGames.init !== 'function') return;
+  YaGames.init().then(function (sdk) {
+    ysdk = sdk;
+    try {
+      if (ysdk.features && ysdk.features.LoadingAPI && typeof ysdk.features.LoadingAPI.ready === 'function') {
+        ysdk.features.LoadingAPI.ready();
+      }
+    } catch (e) { /* ignore */ }
+  }).catch(function () { /* без SDK игра работает как обычный сайт */ });
+}
+
+// Короткая реклама: ставим игру на паузу, показываем fullscreen-рекламу и сами продолжаем игру после закрытия
+function showTimedAd() {
+  if (adShowing || !ysdk || !ysdk.adv || typeof ysdk.adv.showFullscreenAdv !== 'function') return;
+  adShowing = true;
+  pauseGame();
+  if (pauseEl) pauseEl.classList.add('hidden'); // экран паузы не показываем — под рекламой
+  let done = false;
+  function finish() {
+    if (done) return;
+    done = true;
+    adShowing = false;
+    if (state === 'paused') resumeGame();
+  }
+  try {
+    ysdk.adv.showFullscreenAdv({
+      callbacks: {
+        onOpen: function () { /* игра уже на паузе */ },
+        onClose: function () { finish(); },
+        onError: function () { finish(); }
+      }
+    });
+  } catch (e) {
+    finish();
+  }
+}
+
+function updateTimedAd(dt) {
+  if (state !== 'playing' || adShowing) return;
+  if (!ysdk || !ysdk.adv || typeof ysdk.adv.showFullscreenAdv !== 'function') return;
+  adPlayMs += dt * 1000;
+  if (adPlayMs < AD_PERIOD_MS) return;
+  adPlayMs = 0;
+  showTimedAd();
+}
+
 /* ==================== 13. СТАРТ ==================== */
 loadProfile();
 importFromUrl();
@@ -5539,6 +5595,8 @@ updateMenuUI();
 if (fbBase()) { fbFlushPending(); fbFetchTop(true); }
 resetWorld();
 resetCat();
+// Yandex Games SDK: инициализация для рекламы; без SDK и офлайн игра работает как раньше
+initYandexSdk();
 requestAnimationFrame(frame);
 
 /* ==================== 14. PWA: ПОЛНЫЙ ЭКРАН И SERVICE WORKER ==================== */
@@ -5592,7 +5650,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 let updatePending = false;
 let updateReloading = false;
 
