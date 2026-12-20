@@ -253,6 +253,13 @@ html.standalone .overlay {
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 #game.lefty #muteBtn { left: calc(10px + env(safe-area-inset-left, 0px)); right: auto; }
 #game.lefty #pauseBtn { right: calc(10px + env(safe-area-inset-right, 0px)); left: auto; }
+/* ==================== ПРЕДУПРЕЖДЕНИЕ О РЕКЛАМЕ ==================== */
+#adWarn { position: absolute; inset: 0; z-index: 70; display: none; align-items: center; justify-content: center; padding: 24px; background: rgba(0, 0, 0, 0.82); text-align: center; touch-action: none; }
+#adWarn.show { display: flex; }
+.ad-warn-box { max-width: 420px; padding: 24px 28px 22px; background: var(--black); border: 4px solid var(--white); border-radius: 18px; box-shadow: 8px 8px 0 var(--red), 14px 14px 0 var(--blue); }
+.ad-warn-title { margin: 0; font-size: clamp(22px, 6.4vw, 34px); font-weight: 900; letter-spacing: 1px; color: var(--white); text-shadow: 2px 2px 0 var(--red); }
+.ad-warn-count { margin: 10px 0 0; font-size: clamp(64px, 20vw, 96px); line-height: 1; font-weight: 900; color: var(--white); text-shadow: 4px 4px 0 var(--blue); }
+.ad-warn-sub { margin: 12px 0 0; font-size: 14px; font-weight: 700; color: var(--white); opacity: 0.8; }
 </style>
 </head>
 <body>
@@ -5548,18 +5555,44 @@ function initYandexSdk() {
   }).catch(function () { /* без SDK игра работает как обычный сайт */ });
 }
 
-// Короткая реклама: ставим игру на паузу, показываем fullscreen-рекламу и сами продолжаем игру после закрытия
-function showTimedAd() {
-  if (adShowing || !ysdk || !ysdk.adv || typeof ysdk.adv.showFullscreenAdv !== 'function') return;
-  adShowing = true;
-  pauseGame();
-  if (pauseEl) pauseEl.classList.add('hidden'); // экран паузы не показываем — под рекламой
+function adSdkReady() {
+  return !!(ysdk && ysdk.adv && typeof ysdk.adv.showFullscreenAdv === 'function');
+}
+
+let adWarnEl = null;
+let adWarnCountEl = null;
+let adWarnTimer = null;
+
+function ensureAdWarn() {
+  if (adWarnEl) return;
+  adWarnEl = document.createElement('div');
+  adWarnEl.id = 'adWarn';
+  adWarnEl.setAttribute('role', 'dialog');
+  adWarnEl.setAttribute('aria-modal', 'true');
+  adWarnEl.setAttribute('aria-live', 'assertive');
+  adWarnEl.innerHTML = '<div class="ad-warn-box"><p class="ad-warn-title">Реклама через</p><div class="ad-warn-count" id="adWarnCount">2</div><p class="ad-warn-sub">Игра на паузе. Она продолжится сразу после рекламы.</p></div>';
+  container.appendChild(adWarnEl);
+  adWarnCountEl = adWarnEl.querySelector('#adWarnCount');
+}
+
+function hideAdWarn() {
+  if (adWarnTimer) { clearTimeout(adWarnTimer); adWarnTimer = null; }
+  if (adWarnEl) adWarnEl.classList.remove('show');
+}
+
+function endTimedAd() {
+  hideAdWarn();
+  adShowing = false;
+  if (state === 'paused') resumeGame();
+}
+
+function showFullscreenAdNow() {
+  if (!adSdkReady()) { endTimedAd(); return; }
   let done = false;
   function finish() {
     if (done) return;
     done = true;
-    adShowing = false;
-    if (state === 'paused') resumeGame();
+    endTimedAd();
   }
   try {
     ysdk.adv.showFullscreenAdv({
@@ -5574,9 +5607,34 @@ function showTimedAd() {
   }
 }
 
+// Короткая реклама: пауза, предупреждение с обратным отсчётом 2 секунды (требование модерации),
+// затем fullscreen-реклама; после закрытия игра продолжается сама
+function showTimedAd() {
+  if (adShowing || !adSdkReady()) return;
+  adShowing = true;
+  pauseGame();
+  if (pauseEl) pauseEl.classList.add('hidden'); // экран паузы не показываем — под предупреждением и рекламой
+  ensureAdWarn();
+  let left = 2;
+  adWarnCountEl.textContent = String(left);
+  adWarnEl.classList.add('show');
+  function tick() {
+    left--;
+    if (left > 0) {
+      adWarnCountEl.textContent = String(left);
+      adWarnTimer = setTimeout(tick, 1000);
+    } else {
+      adWarnTimer = null;
+      adWarnEl.classList.remove('show');
+      showFullscreenAdNow();
+    }
+  }
+  adWarnTimer = setTimeout(tick, 1000);
+}
+
 function updateTimedAd(dt) {
   if (state !== 'playing' || adShowing) return;
-  if (!ysdk || !ysdk.adv || typeof ysdk.adv.showFullscreenAdv !== 'function') return;
+  if (!adSdkReady()) return;
   adPlayMs += dt * 1000;
   if (adPlayMs < AD_PERIOD_MS) return;
   adPlayMs = 0;
@@ -5650,7 +5708,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '14';
+const APP_VERSION = '15';
 let updatePending = false;
 let updateReloading = false;
 
