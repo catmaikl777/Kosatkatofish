@@ -330,10 +330,6 @@ html.standalone .overlay {
           </button>
           <button id="lbCloudRefresh" class="toggle" type="button">Обновить</button>
         </div>
-        <div id="fbUrlRow" class="lb-import">
-          <input id="fbUrlInput" class="lb-input" type="text" maxlength="160" placeholder="URL базы Firebase" autocomplete="off">
-          <button id="fbUrlSave" class="toggle" type="button">Подключить</button>
-        </div>
 
         <div class="shop-section">Друзья по ссылке (локально)</div>
         <div id="lbList" class="items"></div>
@@ -577,9 +573,6 @@ const lbCloudStatusEl = document.getElementById('lbCloudStatus');
 const lbCloudListEl = document.getElementById('lbCloudList');
 const lbCloudSubmitBtn = document.getElementById('lbCloudSubmit');
 const lbCloudRefreshBtn = document.getElementById('lbCloudRefresh');
-const fbUrlRowEl = document.getElementById('fbUrlRow');
-const fbUrlInputEl = document.getElementById('fbUrlInput');
-const fbUrlSaveBtn = document.getElementById('fbUrlSave');
 
 let W = 390, H = 844, DPR = 1, S = 40, viewW = VIEW_W, viewH = VIEW_H;
 // Безопасные зоны iPhone: вырез/«шапка» сверху, home indicator снизу, вырезы в ландшафте
@@ -712,7 +705,7 @@ function freshProfile() {
     achievements: {},
     daily: { day: '', streak: 0, tasks: [], bonusClaimed: false },
     playerName: '', board: [],
-    uid: '', fbUrl: '', fbTop: [], fbTopTs: 0, fbPending: false
+    uid: '', fbTop: [], fbTopTs: 0, fbPending: false
   };
 }
 let profile = freshProfile();
@@ -793,7 +786,6 @@ function loadProfile() {
     }
     // Firebase: анонимный id, URL базы (если не задан в коде), кэш облачного топа и очередь отправки
     p.uid = typeof d.uid === 'string' ? d.uid.replace(/[^a-z0-9]/gi, '').slice(0, 24) : '';
-    p.fbUrl = typeof d.fbUrl === 'string' ? d.fbUrl.trim().slice(0, 160) : '';
     if (Array.isArray(d.fbTop)) {
       for (let i = 0; i < d.fbTop.length && i < 20; i++) {
         const it = d.fbTop[i];
@@ -4909,10 +4901,8 @@ if (leftyToggle) leftyToggle.addEventListener('click', function () {
 });
 
 /* ---------- ОБЛАЧНЫЙ ЛИДЕРБОРД FIREBASE (Realtime Database через REST, без SDK) ---------- */
-// Впиши сюда URL своей Realtime Database, например:
-//   'https://kosatka-xxxx-default-rtdb.europe-west1.firebasedatabase.app'
-// Пока строка пустая, URL можно указать прямо во вкладке «Лидеры» — он сохранится на устройстве.
-const FIREBASE_URL = '';
+// URL Realtime Database проекта (Public REST endpoint, без SDK и внешних скриптов)
+const FIREBASE_URL = 'https://chat-e7a54-default-rtdb.firebaseio.com';
 const FB_BOARD_PATH = 'leaderboard';
 let fbStatus = 'idle'; // idle | loading | ok | error | offline | cache | unconfigured
 let fbLoading = false;
@@ -4920,7 +4910,7 @@ let fbLastFetch = 0;
 let fbTop = []; // последний загруженный общий рейтинг (в памяти)
 
 function fbBase() {
-  return ((FIREBASE_URL || profile.fbUrl || '') + '').trim().replace(/\/+$/, '');
+  return (FIREBASE_URL + '').trim().replace(/\/+$/, '');
 }
 
 function fbEnsureUid() {
@@ -4983,7 +4973,7 @@ function fbSubmit(silent) {
   const base = fbBase();
   if (!base) {
     fbStatus = 'unconfigured';
-    if (!silent) { showToast('Firebase не настроен — укажи URL базы во вкладке «Лидеры»'); sfxDeny(); }
+    if (!silent) { showToast('Firebase не настроен: укажи URL базы в FIREBASE_URL'); sfxDeny(); }
     renderBoardUI();
     return;
   }
@@ -5153,15 +5143,13 @@ function renderBoardUI() {
 
   // --- Облачный рейтинг Firebase ---
   const base = fbBase();
-  if (fbUrlRowEl) fbUrlRowEl.classList.toggle('hidden', !!FIREBASE_URL);
-  if (fbUrlInputEl && document.activeElement !== fbUrlInputEl) fbUrlInputEl.value = profile.fbUrl || '';
   const cached = (profile.fbTop && profile.fbTop.length) ? profile.fbTop : null;
   const cloudList = (fbTop && fbTop.length) ? fbTop : (cached || []);
   if (fbStatus === 'idle' && !base) fbStatus = 'unconfigured';
   if (lbCloudStatusEl) {
     let st = '', col = 'var(--white)';
     if (!base) {
-      st = 'Firebase не настроен. Вставь URL Realtime Database в поле ниже (или в FIREBASE_URL в коде) — и общий рейтинг заработает.';
+      st = 'Firebase не настроен: укажи URL базы в FIREBASE_URL в коде игры.';
     } else if (fbStatus === 'loading' && !cloudList.length) {
       st = 'Загрузка общего рейтинга…';
     } else if (fbStatus === 'error' || fbStatus === 'offline') {
@@ -5279,30 +5267,6 @@ if (lbCloudRefreshBtn) lbCloudRefreshBtn.addEventListener('click', function () {
   initAudio();
   sfxPick();
   fbFetchTop(false);
-});
-if (fbUrlSaveBtn) fbUrlSaveBtn.addEventListener('click', function () {
-  initAudio();
-  if (!fbUrlInputEl) return;
-  let v = fbUrlInputEl.value.trim();
-  if (v) {
-    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
-    v = v.replace(/\/+$/, '');
-    if (!/^https?:\/\/[^\s/?#]+$/i.test(v)) { showToast('Некорректный URL базы Firebase'); sfxDeny(); return; }
-  }
-  profile.fbUrl = v;
-  fbStatus = 'idle'; fbTop = []; profile.fbTop = []; profile.fbTopTs = 0; profile.fbPending = false;
-  saveProfile();
-  showToast(v ? 'Firebase подключён' : 'URL базы очищен');
-  sfxPick();
-  fbFetchTop(false);
-  if (!v) renderBoardUI();
-});
-if (fbUrlInputEl) fbUrlInputEl.addEventListener('keydown', function (e) {
-  if (e.key === 'Enter') {
-    e.preventDefault();
-    e.stopPropagation();
-    if (fbUrlSaveBtn) fbUrlSaveBtn.click();
-  }
 });
 window.addEventListener('online', function () {
   if (fbBase()) { fbFlushPending(); fbFetchTop(true); }
@@ -5628,7 +5592,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '12';
+const APP_VERSION = '13';
 let updatePending = false;
 let updateReloading = false;
 
