@@ -58,7 +58,10 @@ html.standalone .overlay {
   position: absolute; inset: 0; z-index: 10;
   display: flex;
   padding: calc(14px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
-  background: rgba(0, 0, 0, 0.8);
+  background:
+    radial-gradient(ellipse 90% 45% at 50% 0%, rgba(43,123,255,0.22), rgba(43,123,255,0) 70%),
+    radial-gradient(ellipse 90% 45% at 50% 100%, rgba(255,34,51,0.16), rgba(255,34,51,0) 70%),
+    rgba(0, 0, 0, 0.82);
   overflow-y: auto; touch-action: pan-y;
 }
 .overlay.hidden { display: none; }
@@ -80,12 +83,15 @@ html.standalone .overlay {
 .hint { margin: 0; font-size: clamp(16px, 4.6vw, 20px); font-weight: 800; color: var(--white); }
 .btn-main {
   font-family: inherit; font-size: clamp(20px, 6vw, 26px); font-weight: 900; letter-spacing: 2px;
-  color: var(--black); background: var(--white);
+  color: var(--black);
+  background: linear-gradient(180deg, #ffffff 0%, #ffffff 52%, rgba(43,123,255,0.32) 100%);
   border: 4px solid var(--black); border-radius: 16px;
   padding: 11px 40px; margin: 4px 0 12px; cursor: pointer;
-  box-shadow: 5px 5px 0 var(--red), 10px 10px 0 var(--blue);
+  box-shadow: 5px 5px 0 var(--red), 10px 10px 0 var(--blue), 0 0 28px rgba(43,123,255,0.35);
+  transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
   touch-action: manipulation;
 }
+.btn-main:hover { filter: brightness(1.05); }
 .btn-main:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--red), 2px 2px 0 var(--blue); }
 .btn-link {
   font-family: inherit; font-size: 15px; font-weight: 700; color: var(--white);
@@ -104,7 +110,7 @@ html.standalone .overlay {
   cursor: pointer; touch-action: manipulation; min-width: 0;
 }
 .skin-card canvas { width: 48px; height: 48px; display: block; }
-.skin-card.selected { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue); }
+.skin-card.selected { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue), 0 0 18px rgba(43,123,255,0.45); }
 .skin-name { font-size: 11px; font-weight: 800; white-space: nowrap; }
 .skin-price { font-size: 10.5px; font-weight: 800; color: var(--white); opacity: 0.85; }
 .skin-price.on { color: var(--blue); opacity: 1; }
@@ -132,8 +138,9 @@ html.standalone .overlay {
   color: var(--white); background: var(--black);
   border: 3px solid var(--white); border-radius: 12px;
   padding: 8px 10px; cursor: pointer; touch-action: manipulation;
+  transition: background .15s ease, color .15s ease, box-shadow .15s ease;
 }
-.tab.active { background: var(--white); color: var(--black); }
+.tab.active { background: var(--white); color: var(--black); box-shadow: 0 0 16px rgba(43,123,255,0.4); }
 .tab-view { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .shop-title {
   margin: 0; font-size: clamp(30px, 9vw, 46px); font-weight: 900; letter-spacing: 2px;
@@ -482,10 +489,10 @@ const UPGRADE_ORDER = ['magnet_start', 'fish_bonus', 'heart_chance', 'discount']
 
 const THEME_ORDER = ['classic', 'night', 'crimson', 'void'];
 const THEMES = {
-  classic: { id: 'classic', name: 'Классика', price: 0,   wall: '#ffffff', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#ffffff' },
-  night:   { id: 'night',   name: 'Ночь',     price: 60,  wall: '#2b7bff', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#2b7bff' },
-  crimson: { id: 'crimson', name: 'Алый',     price: 100, wall: '#ff2233', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#ff2233' },
-  void:    { id: 'void',    name: 'Пустота',  price: 150, wall: '#000000', mortar: '#ffffff', edge: '#ffffff', stars: '#2b7bff', lines: '#2b7bff' }
+  classic: { id: 'classic', name: 'Классика', price: 0,   wall: '#ffffff', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#ffffff', accent: '#2b7bff' },
+  night:   { id: 'night',   name: 'Ночь',     price: 60,  wall: '#2b7bff', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#2b7bff', accent: '#ffffff' },
+  crimson: { id: 'crimson', name: 'Алый',     price: 100, wall: '#ff2233', mortar: '#000000', edge: '#ffffff', stars: '#ffffff', lines: '#ff2233', accent: '#2b7bff' },
+  void:    { id: 'void',    name: 'Пустота',  price: 150, wall: '#000000', mortar: '#ffffff', edge: '#ffffff', stars: '#2b7bff', lines: '#2b7bff', accent: '#2b7bff' }
 };
 
 const DIFF_ORDER = ['easy', 'normal', 'hard'];
@@ -601,7 +608,9 @@ const MAX_CANVAS_PIXELS = 5500000;
 
 // Заранее нарисованные спрайты
 let hudGrad = null, vignetteGrad = null;
-let fishSpr = null, heartSpr = null, sawSpr = null, glowSpr = null, blueGlowSpr = null;
+let fishSpr = null, heartSpr = null, sawSpr = null, glowSpr = null, blueGlowSpr = null, whiteGlowSpr = null;
+let sparkWSpr = null, sparkBSpr = null, beamSpr = null;
+let bgTintGrad = null, wallLightL = null, wallLightR = null, wallLightKey = '';
 let rcatX = 0, rcatY = 1.02; // сглаженные координаты кота для отрисовки
 // Отклик: мёртвая зона свайпа, буфер импульса, «coyote time», тряска экрана, волны и интерполяция кадра
 const SWIPE_DEAD = 9;
@@ -618,9 +627,9 @@ const POP_START = 0.6;
 // Уровни: 0 — высокое, 1 — среднее, 2 — низкое. При стабильно медленных кадрах качество снижается
 // автоматически (меньше DPR и тяжёлых эффектов). Шаг физики и константы движения не меняются.
 const QUALITY = [
-  { name: 'высокое', dprCap: 3,    maxPix: 5500000, vignette: true,  tubes: true,  lamps: true,  stars: 110, lines: 7, glow: true,  shadows: true,  trail: true,  particles: 280 },
-  { name: 'среднее', dprCap: 2,    maxPix: 2400000, vignette: false, tubes: true,  lamps: false, stars: 64,  lines: 5, glow: true,  shadows: false, trail: true,  particles: 170 },
-  { name: 'низкое',  dprCap: 1.35, maxPix: 1100000, vignette: false, tubes: false, lamps: false, stars: 36,  lines: 3, glow: false, shadows: false, trail: false, particles: 100 }
+  { name: 'высокое', dprCap: 3,    maxPix: 5500000, vignette: true,  tubes: true,  lamps: true,  stars: 110, lines: 7, glow: true,  shadows: true,  trail: true,  particles: 280, aurora: true,  beams: true,  motes: 34, speedlines: true },
+  { name: 'среднее', dprCap: 2,    maxPix: 2400000, vignette: false, tubes: true,  lamps: false, stars: 64,  lines: 5, glow: true,  shadows: false, trail: true,  particles: 170, aurora: true,  beams: false, motes: 16, speedlines: true },
+  { name: 'низкое',  dprCap: 1.35, maxPix: 1100000, vignette: false, tubes: false, lamps: false, stars: 36,  lines: 3, glow: false, shadows: false, trail: false, particles: 100, aurora: false, beams: false, motes: 0,  speedlines: false }
 ];
 let qualityLevel = 0;
 let maxParticles = 280;
@@ -2530,6 +2539,55 @@ for (let l = 0; l < 3; l++) {
   }
 }
 TUBES.sort(function (a, b) { return a.l - b.l; });
+// Цветные «сияния» на фоне: большие мягкие пятна, медленно плывущие за шахтой
+const AURORA = [];
+for (let i = 0; i < 6; i++) {
+  AURORA.push({
+    x: 0.14 + Math.random() * 0.72,
+    y: Math.random(),
+    r: 0.55 + Math.random() * 0.55,
+    p: 0.1 + Math.random() * 0.2,
+    a: 0.07 + Math.random() * 0.08,
+    sp: 0.12 + Math.random() * 0.2,
+    ph: Math.random() * TAU,
+    k: i % 2
+  });
+}
+// Световые лучи, пробивающиеся сквозь шахту (очень низкая прозрачность, лёгкий параллакс)
+const BEAMS = [];
+for (let i = 0; i < 3; i++) {
+  BEAMS.push({
+    x: 0.18 + i * 0.3 + Math.random() * 0.1,
+    rot: -0.34 + Math.random() * 0.68,
+    w: 0.22 + Math.random() * 0.16,
+    a: 0.05 + Math.random() * 0.04,
+    p: 0.05 + Math.random() * 0.07,
+    ph: Math.random() * TAU
+  });
+}
+// Парящие светящиеся пылинки внутри шахты
+const MOTES = [];
+for (let i = 0; i < 34; i++) {
+  MOTES.push({
+    x: 0.12 + Math.random() * 0.76, y: Math.random(),
+    r: 0.7 + Math.random() * 1.5,
+    sp: 0.25 + Math.random() * 0.6,
+    ph: Math.random() * TAU,
+    k: Math.random() < 0.45 ? 1 : 0
+  });
+}
+// Падающие звёзды: 3 заранее заданные траектории, сменяющие друг друга
+const SHOOTERS = [
+  { x: 0.14, y: 0.12, vx: 0.62, vy: 0.24, len: 0.2 },
+  { x: 0.72, y: 0.1,  vx: -0.55, vy: 0.28, len: 0.16 },
+  { x: 0.34, y: 0.34, vx: 0.5,  vy: -0.2, len: 0.14 }
+];
+
+function accentGlowSpr(th) {
+  if (th.accent === COL.white) return whiteGlowSpr;
+  if (th.accent === COL.red) return glowSpr;
+  return blueGlowSpr;
+}
 
 function rrPx(g, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -2545,15 +2603,56 @@ function rrPx(g, x, y, w, h, r) {
 // Белый блок с чёрной обводкой и 3D-объёмом (в пиксельных координатах)
 function slabPx(g, sx, sy, sw, sh, o, r, lw1, lw2, lw3, creaseH) {
   g.save();
+  g.lineJoin = 'round';
+  // 3D-подложка (чёрный блок со смещением и белой обводкой)
   g.fillStyle = COL.black;
   g.strokeStyle = COL.white;
   g.lineWidth = lw1;
   rrPx(g, sx + o, sy + o, sw, sh, r); g.fill(); g.stroke();
+  // Основная плита
+  rrPx(g, sx, sy, sw, sh, r);
   g.fillStyle = COL.white;
+  g.fill();
+  const cy = sy + creaseH;
+  // Ледяной градиент, глянцевый блик и затенённая фронтальная грань
+  g.save();
+  rrPx(g, sx, sy, sw, sh, r);
+  g.clip();
+  const gr = g.createLinearGradient(0, sy, 0, sy + sh);
+  gr.addColorStop(0, 'rgba(43,123,255,0.10)');
+  gr.addColorStop(0.5, 'rgba(43,123,255,0.05)');
+  gr.addColorStop(1, 'rgba(43,123,255,0.30)');
+  g.fillStyle = gr;
+  g.fillRect(sx, sy, sw, sh);
+  const glossH = Math.max(1.2, Math.min(0.04 * S, sh * 0.16));
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  rrPx(g, sx + r * 0.8, sy + glossH * 0.55, Math.max(2, sw - r * 1.6), glossH, glossH * 0.5);
+  g.fill();
+  if (cy < sy + sh - r * 0.4) {
+    const gr2 = g.createLinearGradient(0, cy, 0, sy + sh);
+    gr2.addColorStop(0, 'rgba(43,123,255,0.12)');
+    gr2.addColorStop(1, 'rgba(43,123,255,0.34)');
+    g.fillStyle = gr2;
+    g.fillRect(sx, cy, sw, sy + sh - cy);
+  }
+  g.restore();
+  // Обводка плиты
+  rrPx(g, sx, sy, sw, sh, r);
   g.strokeStyle = COL.black;
   g.lineWidth = lw2;
-  rrPx(g, sx, sy, sw, sh, r); g.fill(); g.stroke();
-  const cy = sy + creaseH;
+  g.stroke();
+  // Внутренняя тонкая рамка
+  const ins = Math.max(1.5, lw2 * 1.15);
+  if (sw > ins * 7 && sh > ins * 3) {
+    g.save();
+    g.globalAlpha *= 0.32;
+    rrPx(g, sx + ins, sy + ins, sw - ins * 2, sh - ins * 2, Math.max(0.5, r - ins * 0.4));
+    g.strokeStyle = COL.black;
+    g.lineWidth = Math.max(1, lw3 * 0.75);
+    g.stroke();
+    g.restore();
+  }
+  // Линия сгиба и светлый блик под ней
   if (cy < sy + sh - r * 0.6) {
     g.strokeStyle = COL.black;
     g.lineWidth = lw3;
@@ -2561,6 +2660,26 @@ function slabPx(g, sx, sy, sw, sh, o, r, lw1, lw2, lw3, creaseH) {
     g.moveTo(sx + r + o * 0.3, cy);
     g.lineTo(sx + sw - r - o * 0.3, cy);
     g.stroke();
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = Math.max(1, lw3 * 0.6);
+    g.beginPath();
+    g.moveTo(sx + r, cy + lw3 * 0.9);
+    g.lineTo(sx + sw - r, cy + lw3 * 0.9);
+    g.stroke();
+  }
+  // Болты по краям на фронтальной грани
+  const bolR = Math.max(1.4, Math.min(0.055 * S, sh * 0.11));
+  const frY = sy + Math.min(sh * 0.72, creaseH + (sh - creaseH) * 0.5);
+  if (sw > bolR * 16 && sh > bolR * 4) {
+    const bx1 = sx + Math.max(r * 0.7, bolR * 2.2);
+    const bx2 = sx + sw - Math.max(r * 0.7, bolR * 2.2);
+    for (let bi = 0; bi < 2; bi++) {
+      const bxp = bi === 0 ? bx1 : bx2;
+      g.fillStyle = COL.black;
+      g.beginPath(); g.arc(bxp, frY, bolR, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(43,123,255,0.9)';
+      g.beginPath(); g.arc(bxp, frY, bolR * 0.45, 0, TAU); g.fill();
+    }
   }
   g.restore();
 }
@@ -2585,7 +2704,8 @@ function spriteCanvas(w, h) {
 
 // ---- Спрайты (рисуются один раз): рыбка, сердечко, пила, свечение ----
 function drawSawShapeTo(g, rad) {
-  const teeth = 11;
+  const teeth = 12;
+  g.lineJoin = 'round';
   g.beginPath();
   for (let i = 0; i < teeth * 2; i++) {
     const a = (i / (teeth * 2)) * TAU;
@@ -2594,27 +2714,93 @@ function drawSawShapeTo(g, rad) {
     if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
   }
   g.closePath();
+  // Диск с лёгким затемнением к краю
+  const gr = g.createRadialGradient(0, 0, rad * 0.25, 0, 0, rad);
+  gr.addColorStop(0, 'rgba(0,0,0,0.22)');
+  gr.addColorStop(0.6, 'rgba(0,0,0,0)');
+  gr.addColorStop(1, 'rgba(0,0,0,0.2)');
   g.fillStyle = COL.red;
+  g.fill();
+  g.fillStyle = gr;
   g.fill();
   g.strokeStyle = COL.white;
   g.lineWidth = Math.max(1.2, rad * 0.045);
-  g.lineJoin = 'round';
   g.stroke();
-  // Белый блик
-  g.strokeStyle = COL.white;
-  g.lineWidth = Math.max(2, rad * 0.095);
+  // Блики на зубьях
+  g.strokeStyle = 'rgba(255,255,255,0.42)';
+  g.lineWidth = Math.max(1.1, rad * 0.028);
   g.lineCap = 'round';
-  g.beginPath();
-  g.arc(0, 0, rad * 0.55, -2.45, -1.5);
-  g.stroke();
-  // Втулка
-  g.fillStyle = COL.black;
-  g.beginPath(); g.arc(0, 0, rad * 0.3, 0, TAU); g.fill();
+  for (let i = 0; i < teeth; i++) {
+    const a = ((i + 0.5) / teeth) * TAU;
+    g.beginPath();
+    g.moveTo(Math.cos(a) * rad * 0.7, Math.sin(a) * rad * 0.7);
+    g.lineTo(Math.cos(a + 0.06) * rad * 0.9, Math.sin(a + 0.06) * rad * 0.9);
+    g.stroke();
+  }
+  // Белый блик-дуга
   g.strokeStyle = COL.white;
-  g.lineWidth = Math.max(1.5, rad * 0.07);
+  g.lineWidth = Math.max(2, rad * 0.09);
+  g.beginPath();
+  g.arc(0, 0, rad * 0.55, -2.5, -1.55);
   g.stroke();
+  // Втулка с голубым ободком и болтами
+  g.fillStyle = COL.black;
+  g.beginPath(); g.arc(0, 0, rad * 0.31, 0, TAU); g.fill();
+  g.strokeStyle = COL.white;
+  g.lineWidth = Math.max(1.5, rad * 0.065);
+  g.stroke();
+  g.strokeStyle = COL.blue;
+  g.lineWidth = Math.max(1.5, rad * 0.035);
+  g.beginPath(); g.arc(0, 0, rad * 0.215, 0, TAU); g.stroke();
   g.fillStyle = COL.white;
-  g.beginPath(); g.arc(0, 0, rad * 0.09, 0, TAU); g.fill();
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + Math.PI / 4;
+    g.beginPath(); g.arc(Math.cos(a) * rad * 0.13, Math.sin(a) * rad * 0.13, rad * 0.028, 0, TAU); g.fill();
+  }
+  g.beginPath(); g.arc(0, 0, rad * 0.075, 0, TAU); g.fill();
+}
+
+function makeGlowSprite(rgb) {
+  const cv = spriteCanvas(128, 128);
+  const g = cv.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(' + rgb + ',1)');
+  gr.addColorStop(0.42, 'rgba(' + rgb + ',0.55)');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  return cv;
+}
+
+// Четырёхлучевая искра — блик на звёздах, рыбках и бонусах
+function makeSparkSprite(rgb) {
+  const cv = spriteCanvas(96, 96);
+  const g = cv.getContext('2d');
+  g.translate(48, 48);
+  const gr = g.createRadialGradient(0, 0, 1, 0, 0, 46);
+  gr.addColorStop(0, 'rgba(' + rgb + ',0.85)');
+  gr.addColorStop(0.3, 'rgba(' + rgb + ',0.28)');
+  gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+  g.fillStyle = gr;
+  g.beginPath(); g.arc(0, 0, 46, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(' + rgb + ',1)';
+  function ray(rot, len, wid) {
+    g.save();
+    g.rotate(rot);
+    g.beginPath();
+    g.moveTo(0, -len);
+    g.quadraticCurveTo(wid * 0.55, -wid, wid, 0);
+    g.quadraticCurveTo(wid * 0.55, wid, 0, len);
+    g.quadraticCurveTo(-wid * 0.55, wid, -wid, 0);
+    g.quadraticCurveTo(-wid * 0.55, -wid, 0, -len);
+    g.fill();
+    g.restore();
+  }
+  ray(0, 44, 5.2);
+  ray(Math.PI / 2, 40, 5.2);
+  ray(Math.PI / 4, 18, 3);
+  ray(-Math.PI / 4, 18, 3);
+  return cv;
 }
 
 function buildSprites() {
@@ -2624,27 +2810,98 @@ function buildSprites() {
     const g = cv.getContext('2d');
     g.translate(72, 48);
     g.scale(100, 100);
+    g.lineJoin = 'round';
+    g.lineCap = 'round';
+    // Вильчатый хвост
     g.fillStyle = COL.blue;
-    g.beginPath(); g.ellipse(0, 0, 0.42, 0.26, 0, 0, TAU); g.fill();
-    g.beginPath(); g.moveTo(-0.33, 0); g.lineTo(-0.62, -0.22); g.lineTo(-0.62, 0.22); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(-0.08, -0.21); g.lineTo(0.06, -0.4); g.lineTo(0.2, -0.2); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(-0.08, 0.21); g.lineTo(0.04, 0.36); g.lineTo(0.16, 0.2); g.closePath(); g.fill();
+    g.beginPath();
+    g.moveTo(-0.28, 0);
+    g.quadraticCurveTo(-0.44, -0.12, -0.62, -0.25);
+    g.quadraticCurveTo(-0.52, -0.05, -0.55, 0);
+    g.quadraticCurveTo(-0.52, 0.05, -0.62, 0.25);
+    g.quadraticCurveTo(-0.44, 0.12, -0.28, 0);
+    g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.7)'; g.lineWidth = 0.028; g.stroke();
+    // Спинной и брюшной плавники
+    g.fillStyle = COL.blue;
+    g.beginPath();
+    g.moveTo(-0.1, -0.19);
+    g.quadraticCurveTo(-0.03, -0.42, 0.17, -0.34);
+    g.quadraticCurveTo(0.08, -0.24, -0.1, -0.19);
+    g.closePath(); g.fill(); g.stroke();
+    g.beginPath();
+    g.moveTo(-0.08, 0.19);
+    g.quadraticCurveTo(-0.01, 0.38, 0.15, 0.3);
+    g.quadraticCurveTo(0.06, 0.22, -0.08, 0.19);
+    g.closePath(); g.fill(); g.stroke();
+    // Тело с градиентом
+    g.beginPath(); g.ellipse(0, 0, 0.42, 0.27, 0, 0, TAU);
+    g.fillStyle = COL.blue; g.fill();
+    g.save(); g.clip();
+    const hg = g.createLinearGradient(0, -0.3, 0, 0.3);
+    hg.addColorStop(0, 'rgba(255,255,255,0.55)');
+    hg.addColorStop(0.32, 'rgba(255,255,255,0.14)');
+    hg.addColorStop(0.62, 'rgba(0,0,0,0)');
+    hg.addColorStop(1, 'rgba(0,0,0,0.34)');
+    g.fillStyle = hg; g.fillRect(-0.5, -0.35, 1, 0.7);
+    g.strokeStyle = 'rgba(255,255,255,0.32)'; g.lineWidth = 0.024;
+    for (let sxx = -0.22; sxx <= 0.02; sxx += 0.12) {
+      g.beginPath(); g.arc(sxx, 0.02, 0.12, -0.85, 0.85); g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.2)';
+    g.beginPath(); g.ellipse(0.03, 0.16, 0.3, 0.085, 0, 0, TAU); g.fill();
+    g.restore();
+    // Белая обводка тела
+    g.beginPath(); g.ellipse(0, 0, 0.42, 0.27, 0, 0, TAU);
+    g.strokeStyle = COL.white; g.lineWidth = 0.034; g.stroke();
+    // Жаберная дуга
+    g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 0.026;
+    g.beginPath(); g.arc(0.07, 0, 0.2, -0.75, 0.75); g.stroke();
+    // Глаз с бликами
     g.fillStyle = COL.white;
-    g.beginPath(); g.arc(0.19, -0.05, 0.085, 0, TAU); g.fill();
+    g.beginPath(); g.arc(0.205, -0.06, 0.095, 0, TAU); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.35)'; g.lineWidth = 0.02; g.stroke();
     g.fillStyle = COL.black;
-    g.beginPath(); g.arc(0.215, -0.05, 0.04, 0, TAU); g.fill();
+    g.beginPath(); g.arc(0.225, -0.06, 0.046, 0, TAU); g.fill();
+    g.fillStyle = COL.white;
+    g.beginPath(); g.arc(0.242, -0.08, 0.022, 0, TAU); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.6)';
+    g.beginPath(); g.arc(0.212, -0.04, 0.012, 0, TAU); g.fill();
+    // Ротик
+    g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 0.025;
+    g.beginPath(); g.arc(0.37, 0.055, 0.05, 0.2, 1.15); g.stroke();
     fishSpr = cv;
   })();
 
-  // Сердечко: белое внутри синей рамки
+  // Сердечко: белое внутри синей рамки, с градиентом и искрой
   (function () {
     const cv = spriteCanvas(140, 140);
     const g = cv.getContext('2d');
     g.translate(70, 80);
     g.scale(100, 100);
+    g.lineJoin = 'round';
     heartPath(g);
     g.fillStyle = COL.white; g.fill();
-    g.strokeStyle = COL.blue; g.lineWidth = 0.16; g.lineJoin = 'round'; g.stroke();
+    g.save();
+    g.clip();
+    const gr = g.createLinearGradient(0, -0.55, 0, 0.4);
+    gr.addColorStop(0, 'rgba(43,123,255,0)');
+    gr.addColorStop(0.55, 'rgba(43,123,255,0.12)');
+    gr.addColorStop(1, 'rgba(43,123,255,0.46)');
+    g.fillStyle = gr;
+    g.fillRect(-0.7, -0.8, 1.4, 1.3);
+    g.restore();
+    heartPath(g);
+    g.strokeStyle = COL.blue; g.lineWidth = 0.16; g.stroke();
+    // Маленькая белая искра у верхнего края
+    g.fillStyle = COL.white;
+    g.beginPath();
+    g.moveTo(0.52, -0.68);
+    g.quadraticCurveTo(0.55, -0.55, 0.64, -0.52);
+    g.quadraticCurveTo(0.55, -0.5, 0.52, -0.37);
+    g.quadraticCurveTo(0.49, -0.5, 0.4, -0.52);
+    g.quadraticCurveTo(0.49, -0.55, 0.52, -0.68);
+    g.closePath(); g.fill();
     heartSpr = cv;
   })();
 
@@ -2658,79 +2915,203 @@ function buildSprites() {
   })();
 
   // Красное свечение (радиальный градиент рисуется один раз)
-  (function () {
-    const cv = spriteCanvas(128, 128);
-    const g = cv.getContext('2d');
-    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(255,34,51,1)');
-    gr.addColorStop(0.5, 'rgba(255,34,51,0.55)');
-    gr.addColorStop(1, 'rgba(255,34,51,0)');
-    g.fillStyle = gr;
-    g.fillRect(0, 0, 128, 128);
-    glowSpr = cv;
-  })();
-
+  glowSpr = makeGlowSprite('255,34,51');
   // Синее свечение — для подсветки кота и бонусов
+  blueGlowSpr = makeGlowSprite('43,123,255');
+  // Белое свечение — лампы, акценты, вспышки
+  whiteGlowSpr = makeGlowSprite('255,255,255');
+  // Искры для бликов
+  sparkWSpr = makeSparkSprite('255,255,255');
+  sparkBSpr = makeSparkSprite('43,123,255');
+
+  // Луч света (тянется вертикально, гаснет к краям)
   (function () {
-    const cv = spriteCanvas(128, 128);
+    const cv = spriteCanvas(128, 512);
     const g = cv.getContext('2d');
-    const gr = g.createRadialGradient(64, 64, 2, 64, 64, 64);
-    gr.addColorStop(0, 'rgba(43,123,255,1)');
-    gr.addColorStop(0.5, 'rgba(43,123,255,0.5)');
-    gr.addColorStop(1, 'rgba(43,123,255,0)');
+    const gr = g.createLinearGradient(0, 0, 128, 0);
+    gr.addColorStop(0, 'rgba(255,255,255,0)');
+    gr.addColorStop(0.38, 'rgba(255,255,255,0.10)');
+    gr.addColorStop(0.5, 'rgba(255,255,255,0.62)');
+    gr.addColorStop(0.62, 'rgba(255,255,255,0.10)');
+    gr.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = gr;
-    g.fillRect(0, 0, 128, 128);
-    blueGlowSpr = cv;
+    g.fillRect(0, 0, 128, 512);
+    const vg = g.createLinearGradient(0, 0, 0, 512);
+    vg.addColorStop(0, 'rgba(255,255,255,0)');
+    vg.addColorStop(0.16, 'rgba(255,255,255,1)');
+    vg.addColorStop(0.84, 'rgba(255,255,255,1)');
+    vg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = vg;
+    g.fillRect(0, 0, 128, 512);
+    beamSpr = cv;
   })();
+}
+
+function rgbaOf(hex, a) {
+  const r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+  return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
 }
 
 function drawBackground() {
   const camY = viewCam + viewH / 2;
   const th = THEMES[profile.theme] || THEMES.classic;
   const q = QUALITY[qualityLevel];
-  // Спавн-«пыль»: 3 слоя дальних труб за стенами шахты (лёгкий параллакс), на низком качестве отключаются
+
+  // Вертикальный градиент-подложка: сияние акцента сверху и холодный/тёплый отсвет снизу
+  if (!bgTintGrad || bgTintGrad.theme !== profile.theme || bgTintGrad.W !== W || bgTintGrad.H !== H) {
+    const g2 = ctx.createLinearGradient(0, 0, 0, H);
+    g2.addColorStop(0, rgbaOf(th.accent, 0.18));
+    g2.addColorStop(0.42, rgbaOf(th.accent, 0));
+    g2.addColorStop(0.78, 'rgba(0,0,0,0)');
+    g2.addColorStop(1, rgbaOf(th.accent === COL.blue ? COL.red : COL.blue, 0.09));
+    bgTintGrad = { theme: profile.theme, W: W, H: H, grad: g2 };
+  }
+  ctx.fillStyle = bgTintGrad.grad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Мягкие цветные сияния-«облака» на дальнем плане
+  if (q.aurora) {
+    const sprA = accentGlowSpr(th);
+    const sprB = th.accent === COL.blue ? whiteGlowSpr : blueGlowSpr;
+    for (let i = 0; i < AURORA.length; i++) {
+      const a = AURORA[i];
+      let ay = (a.y * H * 1.6 + camY * S * a.p) % (H * 1.6);
+      if (ay < 0) ay += H * 1.6;
+      ay -= H * 0.3;
+      const ax = W * (a.x + 0.12 * Math.sin(a.ph + gameTime * a.sp));
+      const rr = Math.max(W, H) * a.r;
+      ctx.globalAlpha = a.a * (0.85 + 0.15 * Math.sin(gameTime * 0.7 + a.ph));
+      ctx.drawImage(a.k ? sprB : sprA, ax - rr, ay - rr, rr * 2, rr * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Наклонные лучи света сквозь шахту
+  if (q.beams && beamSpr) {
+    for (let i = 0; i < BEAMS.length; i++) {
+      const b = BEAMS[i];
+      const bw = b.w * W * 2.0;
+      const bh = H * 1.5;
+      const bx = W * (b.x + 0.05 * Math.sin(gameTime * 0.25 + b.ph));
+      ctx.save();
+      ctx.translate(bx, H / 2);
+      ctx.rotate(b.rot + 0.04 * Math.sin(gameTime * 0.18 + b.ph));
+      ctx.globalAlpha = b.a * (0.75 + 0.25 * Math.sin(gameTime * 0.6 + b.ph));
+      ctx.drawImage(beamSpr, -bw / 2, -bh / 2, bw, bh);
+      ctx.restore();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // Дальние башни-трубы за стенами шахты: 3 слоя параллакса с огнями и маячками
   if (q.tubes) {
     for (let i = 0; i < TUBES.length; i++) {
       const tb = TUBES[i];
-      let sy = ((tb.y * H + camY * S * tb.p) % (H + 120));
-      if (sy < 0) sy += H + 120;
-      sy -= 60;
-      const tw = Math.max(2, tb.w * W);
+      let sy = ((tb.y * H + camY * S * tb.p) % (H + 160));
+      if (sy < 0) sy += H + 160;
+      sy -= 80;
+      const tw = Math.max(3, tb.w * W);
       const thh = tb.h * H;
+      if (sy + thh < -40 || sy > H + 40) continue;
       const tx = W / 2 + tb.x * W;
-      ctx.globalAlpha = tb.a;
-      ctx.fillStyle = th.lines;
+      // корпус
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = rgbaOf(th.lines, Math.min(0.45, tb.a * 0.85));
       rrPx(ctx, tx - tw / 2, sy, tw, thh, tw * 0.45);
       ctx.fill();
-      if (tb.l > 0) {
-        // «оконца» на ближних трубах
-        ctx.globalAlpha = tb.a * 1.3;
-        ctx.fillStyle = th.stars;
-        const wn = 3;
-        for (let k = 0; k < wn; k++) {
-          ctx.fillRect(tx - tw * 0.18, sy + thh * (0.16 + k * 0.24), tw * 0.36, Math.max(1.5, tw * 0.22));
+      ctx.strokeStyle = rgbaOf(th.lines, Math.min(0.75, tb.a * 2.3));
+      ctx.lineWidth = Math.max(1, tw * 0.09);
+      ctx.stroke();
+      // окна: часть горит синим, белым или красным
+      const rows = Math.max(2, Math.floor(thh / (tw * 0.82)));
+      for (let k = 0; k < rows; k++) {
+        const lit = (k * 7 + i * 3 + (tb.l || 0)) % 5;
+        if (tb.l === 0 && k % 2 === 1) continue;
+        if (lit === 2) continue;
+        const wa = Math.min(0.8, 0.3 + tb.a * 1.6);
+        ctx.fillStyle = lit === 0 || lit === 4
+          ? 'rgba(43,123,255,' + wa + ')'
+          : (lit === 1 ? 'rgba(255,255,255,' + wa + ')' : 'rgba(255,34,51,' + wa + ')');
+        const wy2 = sy + thh * (0.12 + ((k + 0.5) / rows) * 0.76);
+        ctx.fillRect(tx - tw * 0.17, wy2 - Math.max(1.2, tw * 0.1), tw * 0.34, Math.max(2.2, tw * 0.2));
+      }
+      // антенна с красным маячком на ближних слоях
+      if ((tb.l || 0) >= 1) {
+        const ant = tw * 0.55;
+        ctx.strokeStyle = rgbaOf(th.lines, Math.min(0.6, tb.a * 2.2));
+        ctx.lineWidth = Math.max(1, tw * 0.08);
+        ctx.beginPath(); ctx.moveTo(tx, sy); ctx.lineTo(tx, sy - ant); ctx.stroke();
+        const bl = 0.5 + 0.5 * Math.sin(gameTime * 2.4 + i * 1.3);
+        if (q.glow) {
+          const gr = tw * 1.9;
+          ctx.globalAlpha = 0.22 + 0.34 * bl;
+          ctx.drawImage(glowSpr, tx - gr, sy - ant - gr, gr * 2, gr * 2);
         }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = COL.red;
+        ctx.beginPath(); ctx.arc(tx, sy - ant, Math.max(1.4, tw * 0.17), 0, TAU); ctx.fill();
       }
     }
     ctx.globalAlpha = 1;
   }
-  // Звёзды с мягким мерцанием (количество зависит от качества)
+
+  // Звёзды с мягким мерцанием (количество зависит от качества), крупные — с лучистой искрой
   ctx.fillStyle = th.stars;
   const starN = Math.min(STARS.length, q.stars);
+  const starSpark = th.stars === COL.blue ? sparkBSpr : sparkWSpr;
   for (let i = 0; i < starN; i++) {
     const s = STARS[i];
     const sx = s.x * W;
     let sy = (s.y * H + camY * S * s.p) % H;
     if (sy < 0) sy += H;
     const twk = 0.62 + 0.38 * Math.sin(gameTime * s.ts + s.tw);
-    ctx.globalAlpha = s.a * twk;
     const r2 = s.r * (0.82 + 0.28 * twk);
-    const sz = r2 * 2;
-    ctx.fillRect(sx - r2, sy - r2, sz, sz);
+    if (q.glow && s.r > 1.25) {
+      const ss = r2 * 3.4;
+      ctx.globalAlpha = Math.min(1, s.a * twk * 2.6);
+      ctx.drawImage(starSpark, sx - ss, sy - ss, ss * 2, ss * 2);
+    } else {
+      ctx.globalAlpha = s.a * twk;
+      const sz = r2 * 2;
+      ctx.fillRect(sx - r2, sy - r2, sz, sz);
+    }
   }
   ctx.globalAlpha = 1;
+
+  // Падающая звезда — раз в несколько секунд по одной из заданных траекторий
+  if (q.glow) {
+    const period = 7;
+    const cyc = Math.floor(gameTime / period);
+    const tt = gameTime - cyc * period;
+    if (tt < 0.85) {
+      const sh = SHOOTERS[((cyc % SHOOTERS.length) + SHOOTERS.length) % SHOOTERS.length];
+      const p = tt / 0.85;
+      const hx = (sh.x + sh.vx * p) * W;
+      const hy = (sh.y + sh.vy * p) * H;
+      const vlen = Math.hypot(sh.vx, sh.vy) || 1;
+      const ux = sh.vx / vlen, uy = sh.vy / vlen;
+      const len = sh.len * W;
+      const tail = 0.35 + 0.65 * p;
+      const tx0 = hx - ux * len * tail, ty0 = hy - uy * len * tail;
+      const fade = Math.sin(Math.PI * p);
+      const grd = ctx.createLinearGradient(hx, hy, tx0, ty0);
+      grd.addColorStop(0, 'rgba(255,255,255,' + (0.85 * fade).toFixed(3) + ')');
+      grd.addColorStop(0.35, 'rgba(43,123,255,' + (0.45 * fade).toFixed(3) + ')');
+      grd.addColorStop(1, 'rgba(43,123,255,0)');
+      ctx.strokeStyle = grd;
+      ctx.lineWidth = Math.max(1.6, W * 0.006);
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx0, ty0); ctx.stroke();
+      const hs = W * 0.045;
+      ctx.globalAlpha = fade * 0.9;
+      ctx.drawImage(whiteGlowSpr, hx - hs, hy - hs, hs * 2, hs * 2);
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // Тонкие линии параллакса — одним путём
-  ctx.globalAlpha = 0.09;
+  ctx.globalAlpha = 0.1;
   ctx.strokeStyle = th.lines;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
@@ -2745,6 +3126,24 @@ function drawBackground() {
   }
   ctx.stroke();
   ctx.globalAlpha = 1;
+
+  // Парящие светящиеся пылинки
+  if (q.motes > 0) {
+    const mn = Math.min(MOTES.length, q.motes);
+    for (let i = 0; i < mn; i++) {
+      const m = MOTES[i];
+      let my = (m.y * H - camY * S * m.sp * 0.55 + gameTime * 16 * m.sp) % H;
+      if (my < 0) my += H;
+      const mx = (m.x + 0.025 * Math.sin(gameTime * 0.8 + m.ph)) * W;
+      const twk = 0.35 + 0.35 * Math.sin(gameTime * 1.7 + m.ph);
+      if (twk <= 0) continue;
+      ctx.globalAlpha = twk * (0.45 + 0.4 * m.sp);
+      const spr = m.k ? blueGlowSpr : whiteGlowSpr;
+      const ms = m.r * 2.4;
+      ctx.drawImage(spr, mx - ms, my - ms, ms * 2, ms * 2);
+    }
+    ctx.globalAlpha = 1;
+  }
 }
 
 // Кирпичные стены кэшируются в две полосы-тайла (левая/правая) и рисуются как drawImage —
@@ -2764,7 +3163,31 @@ function buildWallTiles() {
   const tileH = WALL_T * S;
   const pad = 4;
   const hCss = tileH + pad * 2;
-  const bw = 2.4, bh = 1.2;
+  // Кладка: 4 ряда по 0.6 мира, кирпичи 1.6×0.6 вразбежку — детальнее и читается на узкой стене
+  const rowsN = 4;
+  const bh = WALL_T / rowsN;
+  const bw = 1.6;
+  const mortarW = Math.max(1, 0.02 * S);
+
+  function rowSeams(side, edgeWorld, shift, px, wCss) {
+    const seams = [0, wCss];
+    if (side < 0) {
+      for (let j = 0; j < 60; j++) {
+        const sx = X(edgeWorld - j * bw - shift) - px;
+        if (sx < -2) break;
+        if (sx > 1 && sx < wCss - 1) seams.push(sx);
+      }
+    } else {
+      for (let j = 0; j < 60; j++) {
+        const sx = X(edgeWorld + j * bw + shift) - px;
+        if (sx > wCss + 2) break;
+        if (sx > 1 && sx < wCss - 1) seams.push(sx);
+      }
+    }
+    seams.sort(function (a, b) { return a - b; });
+    return seams;
+  }
+
   function makeStrip(wCss, side) {
     const cv = document.createElement('canvas');
     cv.width = Math.max(1, Math.round(wCss * DPR));
@@ -2774,44 +3197,123 @@ function buildWallTiles() {
     g.translate(0, pad);
     const px = side < 0 ? xLeft0 : xRight0;
     const T = WALL_T;
+    const edgeWorld = side < 0 ? (innerL - bevel) : (innerR + bevel);
+
     // Плоскость стены на всю высоту тайла (с запасом pad сверху/снизу — без щелей на стыках)
     g.fillStyle = th.wall;
     g.fillRect(0, -pad, wCss, tileH + pad * 2);
-    // Кирпичные швы: два ряда в тайле, вразбежку
-    g.strokeStyle = th.mortar;
-    g.lineWidth = Math.max(1, 0.022 * S);
-    g.beginPath();
-    for (let k = 0; k < 2; k++) {
-      const yb = k * bh;
-      const sy = (T - yb) * S;
-      g.moveTo(0, sy); g.lineTo(wCss, sy);
+
+    // Каждый кирпич получает лёгкую фаску: блик сверху, тень снизу и справа
+    const rowSeamsList = [];
+    for (let k = 0; k < rowsN; k++) {
       const shift = (k % 2 === 0) ? 0 : bw * 0.5;
-      const yTop = (T - (yb + bh)) * S, yBot = sy;
-      if (side < 0) {
-        for (let j = 0; j < 40; j++) {
-          const sx = X((innerL - bevel) - j * bw - shift) - px;
-          if (sx < 0) break;
-          if (sx <= wCss) { g.moveTo(sx, yTop); g.lineTo(sx, yBot); }
-        }
-      } else {
-        for (let j = 0; j < 40; j++) {
-          const sx = X((innerR + bevel) + j * bw + shift) - px;
-          if (sx > wCss) break;
-          if (sx >= 0) { g.moveTo(sx, yTop); g.lineTo(sx, yBot); }
-        }
+      const seams = rowSeams(side, edgeWorld, shift, px, wCss);
+      rowSeamsList.push(seams);
+      const y0 = k * bh * S, y1 = (k + 1) * bh * S;
+      for (let ci = 0; ci < seams.length - 1; ci++) {
+        const x0 = seams[ci], x1 = seams[ci + 1];
+        const cw = x1 - x0;
+        if (cw < 2) continue;
+        g.save();
+        g.beginPath();
+        g.rect(x0 + mortarW * 0.5, y0 + mortarW * 0.5, cw - mortarW, (y1 - y0) - mortarW);
+        g.clip();
+        // лёгкая разница тонов между соседними кирпичами
+        g.fillStyle = ((ci + k) % 2 === 0) ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)';
+        g.fillRect(x0, y0, cw, y1 - y0);
+        // верхний блик
+        g.fillStyle = 'rgba(255,255,255,0.26)';
+        g.fillRect(x0, y0 + mortarW * 0.5, cw, Math.max(1, 0.03 * S));
+        // нижняя тень
+        g.fillStyle = 'rgba(0,0,0,0.26)';
+        g.fillRect(x0, y1 - mortarW - Math.max(1.5, 0.045 * S), cw, Math.max(1.5, 0.045 * S));
+        // тень у правого шва
+        g.fillStyle = 'rgba(0,0,0,0.18)';
+        g.fillRect(x1 - Math.max(1.2, 0.028 * S), y0, Math.max(1.2, 0.028 * S), y1 - y0);
+        g.restore();
+      }
+    }
+
+    // Спеклы-крапинки (детерминированные, чтобы не мерцали)
+    let seed = side < 0 ? 1337 : 4242;
+    function rnd() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    for (let i = 0; i < 26; i++) {
+      const sxp = rnd() * wCss;
+      const syp = rnd() * tileH;
+      const sz = 0.7 + rnd() * 1.1;
+      g.fillStyle = rnd() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)';
+      g.fillRect(sxp, syp, sz, sz);
+    }
+
+    // Швы кладки
+    g.strokeStyle = th.mortar;
+    g.lineWidth = mortarW;
+    g.lineCap = 'butt';
+    g.beginPath();
+    for (let k = 0; k <= rowsN; k++) {
+      const sy = k * bh * S;
+      g.moveTo(0, sy); g.lineTo(wCss, sy);
+    }
+    for (let k = 0; k < rowsN; k++) {
+      const yTop = k * bh * S, yBot = (k + 1) * bh * S;
+      const seams = rowSeamsList[k];
+      for (let i = 0; i < seams.length; i++) {
+        const sx = seams[i];
+        if (sx <= 0.5 || sx >= wCss - 0.5) continue;
+        g.moveTo(sx, yTop); g.lineTo(sx, yBot);
       }
     }
     g.stroke();
-    // Тёмная фаска у края шахты и светлая кромка
-    g.fillStyle = COL.black;
+
+    // Тёмная фаска у края шахты, неоновое свечение и светлая кромка
+    const edgeX = side < 0 ? X(innerL) : X(innerR);
     if (side < 0) {
-      g.fillRect(X(innerL - bevel) - px, -pad, bevel * S, tileH + pad * 2);
+      const bevX = X(innerL - bevel) - px;
+      g.fillStyle = COL.black;
+      g.fillRect(bevX, -pad, bevel * S, tileH + pad * 2);
+      // тонкая подсветка на границе фаски и кирпичей
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.fillRect(bevX - 1, -pad, 1.5, tileH + pad * 2);
+      // цветной ореол вокруг кромки
+      g.fillStyle = rgbaOf(th.accent, 0.26);
+      g.fillRect(edgeX - lwEdge - px - 0.08 * S, -pad, lwEdge + 0.16 * S, tileH + pad * 2);
       g.fillStyle = th.edge;
-      g.fillRect(X(innerL) - lwEdge - px, -pad, lwEdge, tileH + pad * 2);
+      g.fillRect(edgeX - lwEdge - px, -pad, lwEdge, tileH + pad * 2);
+      // заклёпки на фаске
+      const midB = bevX + bevel * S * 0.5;
+      for (let rv = 0; rv < rowsN; rv++) {
+        const rvy = (rv + 0.5) * bh * S;
+        const rr2 = Math.max(1.3, 0.042 * S);
+        g.fillStyle = 'rgba(0,0,0,0.9)';
+        g.beginPath(); g.arc(midB, rvy, rr2, 0, TAU); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.55)';
+        g.lineWidth = 1;
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.75)';
+        g.beginPath(); g.arc(midB, rvy, rr2 * 0.38, 0, TAU); g.fill();
+      }
     } else {
-      g.fillRect(X(innerR) - px, -pad, bevel * S, tileH + pad * 2);
+      const bevX = X(innerR + bevel) - px;
+      g.fillStyle = COL.black;
+      g.fillRect(bevX - bevel * S, -pad, bevel * S, tileH + pad * 2);
+      g.fillStyle = 'rgba(255,255,255,0.22)';
+      g.fillRect(bevX - bevel * S + 1, -pad, 1.5, tileH + pad * 2);
+      g.fillStyle = rgbaOf(th.accent, 0.26);
+      g.fillRect(edgeX - px - 0.08 * S, -pad, lwEdge + 0.16 * S, tileH + pad * 2);
       g.fillStyle = th.edge;
-      g.fillRect(X(innerR + bevel) - px, -pad, lwEdge, tileH + pad * 2);
+      g.fillRect(edgeX - px, -pad, lwEdge, tileH + pad * 2);
+      const midB = bevX - bevel * S * 0.5;
+      for (let rv = 0; rv < rowsN; rv++) {
+        const rvy = (rv + 0.5) * bh * S;
+        const rr2 = Math.max(1.3, 0.042 * S);
+        g.fillStyle = 'rgba(0,0,0,0.9)';
+        g.beginPath(); g.arc(midB, rvy, rr2, 0, TAU); g.fill();
+        g.strokeStyle = 'rgba(255,255,255,0.55)';
+        g.lineWidth = 1;
+        g.stroke();
+        g.fillStyle = 'rgba(255,255,255,0.75)';
+        g.beginPath(); g.arc(midB, rvy, rr2 * 0.38, 0, TAU); g.fill();
+      }
     }
     return cv;
   }
@@ -2849,8 +3351,28 @@ function drawWalls() {
     }
   }
 
+  // Мягкий световой налёт от стен внутрь шахты: стены словно подсвечивают пространство
+  const lkey = profile.theme + '|' + S + '|' + W + '|' + DPR;
+  if (wallLightKey !== lkey || !wallLightL || !wallLightR) {
+    const xl = X(innerL), xr = X(innerR), reach = 1.25 * S;
+    const gl = ctx.createLinearGradient(xl, 0, xl + reach, 0);
+    gl.addColorStop(0, rgbaOf(th.accent, 0.16));
+    gl.addColorStop(0.45, rgbaOf(th.accent, 0.05));
+    gl.addColorStop(1, rgbaOf(th.accent, 0));
+    const gr = ctx.createLinearGradient(xr, 0, xr - reach, 0);
+    gr.addColorStop(0, rgbaOf(th.accent, 0.16));
+    gr.addColorStop(0.45, rgbaOf(th.accent, 0.05));
+    gr.addColorStop(1, rgbaOf(th.accent, 0));
+    wallLightL = gl; wallLightR = gr; wallLightKey = lkey;
+  }
+  ctx.fillStyle = wallLightL;
+  ctx.fillRect(X(innerL), 0, 1.3 * S, H);
+  ctx.fillStyle = wallLightR;
+  ctx.fillRect(X(innerR) - 1.3 * S, 0, 1.3 * S, H);
+
   // Декоративные лампы на стенах и предупреждающие полосатые метки у края шахты
   if (!q.lamps) return;
+  const lampGlow = accentGlowSpr(th);
   ctx.save();
   const lampStep = 3.6;
   const k0l = Math.floor(viewCam / lampStep) - 1;
@@ -2858,29 +3380,57 @@ function drawWalls() {
   for (let k = k0l; k <= k1l; k++) {
     const wy = k * lampStep + 0.6;
     const sy2 = Y(wy);
+    if (sy2 < -1.5 * S || sy2 > H + 1.5 * S) continue;
     const pulse = 0.55 + 0.45 * Math.sin(gameTime * 2.2 + k * 1.7);
-    // левая стена
+    // Пятно света на внутренней стороне шахты
+    if (q.glow) {
+      const pool = 1.45 * S;
+      ctx.globalAlpha = 0.09 + 0.1 * pulse;
+      ctx.drawImage(lampGlow, X(innerL + 0.45) - pool, sy2 - pool, pool * 2, pool * 2);
+      ctx.drawImage(lampGlow, X(innerR - 0.45) - pool, sy2 - pool, pool * 2, pool * 2);
+    }
+    // левая стена: корпус, ореол и светящаяся щель
     const lx = X(innerL - bevel) - lwEdge;
-    ctx.fillStyle = COL.black;
-    rrPx(ctx, lx - 0.16 * S, sy2 - 0.09 * S, 0.16 * S, 0.18 * S, Math.max(1, 0.04 * S));
-    ctx.fill();
-    ctx.globalAlpha = 0.35 + 0.6 * pulse;
-    ctx.fillStyle = th.lines;
-    ctx.fillRect(lx - 0.11 * S, sy2 - 0.045 * S, 0.06 * S, 0.09 * S);
-    // правая стена
-    const rx = X(innerR + bevel) + lwEdge;
+    const hw2 = 0.17 * S, hh2 = 0.2 * S;
+    if (q.glow) {
+      const hr = 0.62 * S;
+      ctx.globalAlpha = 0.32 + 0.42 * pulse;
+      ctx.drawImage(lampGlow, lx - 0.08 * S - hr, sy2 - hr, hr * 2, hr * 2);
+    }
     ctx.globalAlpha = 1;
     ctx.fillStyle = COL.black;
-    rrPx(ctx, rx, sy2 - 0.09 * S, 0.16 * S, 0.18 * S, Math.max(1, 0.04 * S));
+    rrPx(ctx, lx - hw2, sy2 - hh2 / 2, hw2, hh2, Math.max(1, 0.045 * S));
     ctx.fill();
-    ctx.globalAlpha = 0.35 + 0.6 * pulse;
-    ctx.fillStyle = th.lines;
-    ctx.fillRect(rx + 0.05 * S, sy2 - 0.045 * S, 0.06 * S, 0.09 * S);
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.globalAlpha = 0.45 + 0.55 * pulse;
+    ctx.fillStyle = th.accent;
+    rrPx(ctx, lx - hw2 + 0.04 * S, sy2 - 0.045 * S, hw2 - 0.08 * S, 0.09 * S, Math.max(1, 0.02 * S));
+    ctx.fill();
+    // правая стена
+    const rx = X(innerR + bevel) + lwEdge;
+    if (q.glow) {
+      const hr = 0.62 * S;
+      ctx.globalAlpha = 0.32 + 0.42 * pulse;
+      ctx.drawImage(lampGlow, rx + 0.08 * S - hr, sy2 - hr, hr * 2, hr * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = COL.black;
+    rrPx(ctx, rx, sy2 - hh2 / 2, hw2, hh2, Math.max(1, 0.045 * S));
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.globalAlpha = 0.45 + 0.55 * pulse;
+    ctx.fillStyle = th.accent;
+    rrPx(ctx, rx + 0.04 * S, sy2 - 0.045 * S, hw2 - 0.08 * S, 0.09 * S, Math.max(1, 0.02 * S));
+    ctx.fill();
     // красно-белая «предупреждающая» полоса у кромки (каждая третья лампа)
     if (k % 3 === 0) {
-      ctx.globalAlpha = 0.85;
-      const segs = 3;
-      const ph = 0.34 * S;
+      ctx.globalAlpha = 0.9;
+      const segs = 4;
+      const ph = 0.36 * S;
       for (let q2 = 0; q2 < segs; q2++) {
         ctx.fillStyle = q2 % 2 === 0 ? COL.red : COL.white;
         const yy = sy2 + 0.42 * S + q2 * (ph / segs);
@@ -2910,13 +3460,12 @@ function drawPlatforms() {
     drawSlab(p.x, p.y, p.w, p.h, 0.15);
     const sx = X(p.x), sy = Y(p.y), sw = p.w * S, sh = p.h * S;
 
-    // Мягкая тень-подсветка под плитой, если она надёжно видна
-    if (ease <= 0 && p.h > 0 && QUALITY[qualityLevel].shadows) {
+    // Мягкое синее свечение под плитой: парящие платформы словно подсвечены снизу
+    if (ease <= 0 && p.h > 0 && QUALITY[qualityLevel].glow) {
       ctx.save();
-      ctx.globalAlpha = 0.14;
-      ctx.fillStyle = COL.black;
-      rrPx(ctx, sx + 0.1 * S, sy + sh + 0.02 * S, Math.max(4, sw - 0.2 * S), Math.max(3, sh * 0.35), Math.max(1, 0.08 * S));
-      ctx.fill();
+      const gg = Math.max(sw * 0.72, 2.2 * S);
+      ctx.globalAlpha = 0.11;
+      ctx.drawImage(blueGlowSpr, sx + sw / 2 - gg, sy + sh - gg * 0.52, gg * 2, gg * 1.04);
       ctx.restore();
     }
 
@@ -2924,20 +3473,34 @@ function drawPlatforms() {
       // Синяя пружинная накладка на верхней грани
       const padH = Math.max(4, Math.min(0.24 * S, sh * 0.34));
       const padX = sx + 0.12 * S, padY = sy + Math.max(1, 0.03 * S), padW = Math.max(4, sw - 0.24 * S);
-      ctx.fillStyle = COL.blue;
+      if (QUALITY[qualityLevel].glow) {
+        ctx.save();
+        ctx.globalAlpha = 0.24 + 0.08 * Math.sin(gameTime * 5 + p.y);
+        const bg = Math.max(padW * 0.62, padH * 4);
+        ctx.drawImage(blueGlowSpr, padX + padW / 2 - bg, padY + padH * 0.4 - bg * 0.55, bg * 2, bg * 1.1);
+        ctx.restore();
+      }
       rrPx(ctx, padX, padY, padW, padH, padH * 0.45);
+      ctx.fillStyle = COL.blue;
+      ctx.fill();
+      const padGr = ctx.createLinearGradient(0, padY, 0, padY + padH);
+      padGr.addColorStop(0, 'rgba(255,255,255,0.5)');
+      padGr.addColorStop(0.35, 'rgba(255,255,255,0.06)');
+      padGr.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = padGr;
       ctx.fill();
       ctx.strokeStyle = COL.white;
       ctx.lineWidth = Math.max(1.2, 0.03 * S);
       ctx.stroke();
-      // Белые стрелки вверх
+      // Белые стрелки вверх (слегка покачиваются)
       ctx.fillStyle = COL.white;
       const n = Math.max(1, Math.floor(p.w / 0.85));
       const aw = Math.min(0.15 * S, padW / (n * 2.6));
       const ah = padH * 0.62;
+      const bob = Math.sin(gameTime * 6 + p.y) * padH * 0.08;
       for (let k = 0; k < n; k++) {
         const cx2 = padX + padW * (k + 0.5) / n;
-        const cy2 = padY + padH * 0.5;
+        const cy2 = padY + padH * 0.5 + bob;
         ctx.beginPath();
         ctx.moveTo(cx2, cy2 - ah * 0.62);
         ctx.lineTo(cx2 + aw, cy2 + ah * 0.08);
@@ -2950,6 +3513,13 @@ function drawPlatforms() {
         ctx.fill();
       }
     } else if (p.kind === 'crumble') {
+      if (p.breaking && QUALITY[qualityLevel].glow) {
+        ctx.save();
+        ctx.globalAlpha = 0.3 + 0.12 * Math.sin(gameTime * 30);
+        const cg = Math.max(sw * 0.65, 1.5 * S);
+        ctx.drawImage(glowSpr, sx + sw / 2 - cg, sy + sh / 2 - cg, cg * 2, cg * 2);
+        ctx.restore();
+      }
       // Трещины на хрупкой платформе
       ctx.save();
       ctx.strokeStyle = p.breaking ? COL.red : COL.black;
@@ -3017,21 +3587,37 @@ function drawPlatforms() {
       ctx.closePath(); ctx.fill();
       ctx.restore();
     } else if (p.kind === 'press') {
-      // Красная предупреждающая полоса на передней грани пресса
+      // Красно-чёрная предупреждающая полоса на передней грани пресса
       ctx.save();
-      ctx.fillStyle = COL.red;
       const bh2 = Math.max(3, sh * 0.22);
-      ctx.fillRect(sx + 0.16 * S, sy + sh * 0.36, Math.max(4, sw - 0.32 * S), bh2);
+      const pbx = sx + 0.16 * S, pby = sy + sh * 0.36, pbw = Math.max(4, sw - 0.32 * S);
+      ctx.fillStyle = COL.red;
+      ctx.fillRect(pbx, pby, pbw, bh2);
+      ctx.beginPath(); ctx.rect(pbx, pby, pbw, bh2); ctx.clip();
+      ctx.strokeStyle = COL.black;
+      ctx.lineWidth = Math.max(2, bh2 * 0.34);
+      const pstep = Math.max(6, bh2 * 1.2);
+      ctx.beginPath();
+      for (let xx = pbx - bh2; xx < pbx + pbw + bh2; xx += pstep) {
+        ctx.moveTo(xx, pby + bh2 + 1);
+        ctx.lineTo(xx + bh2, pby - 1);
+      }
+      ctx.stroke();
       ctx.restore();
     }
     if (p.spikes) {
-      // Красные шипы под нижней гранью платформы
+      // Красные шипы под нижней гранью платформы (с объёмом и свечением)
       const baseY = sy + sh;
       const spikeH = Math.max(6, 0.26 * S);
       const n = Math.max(2, Math.floor(p.w / 0.42));
       const step = sw / n;
       ctx.save();
-      ctx.fillStyle = COL.red;
+      if (QUALITY[qualityLevel].glow) {
+        ctx.globalAlpha = 0.14 + 0.05 * Math.sin(gameTime * 5 + p.y);
+        const sg = Math.max(sw * 0.6, 1.5 * S);
+        ctx.drawImage(glowSpr, sx + sw / 2 - sg, baseY - sg * 0.25, sg * 2, sg * 0.9 + spikeH);
+        ctx.globalAlpha = 1;
+      }
       ctx.strokeStyle = COL.black;
       ctx.lineWidth = Math.max(1.2, 0.03 * S);
       ctx.lineJoin = 'round';
@@ -3045,7 +3631,30 @@ function drawPlatforms() {
         ctx.lineTo(bx1, baseY);
         ctx.closePath();
       }
+      ctx.fillStyle = COL.red;
       ctx.fill();
+      // затемнение к остриям
+      ctx.save();
+      ctx.clip();
+      const sgr = ctx.createLinearGradient(0, baseY, 0, baseY + spikeH);
+      sgr.addColorStop(0, 'rgba(0,0,0,0.05)');
+      sgr.addColorStop(0.45, 'rgba(0,0,0,0.12)');
+      sgr.addColorStop(1, 'rgba(0,0,0,0.42)');
+      ctx.fillStyle = sgr;
+      ctx.fillRect(sx, baseY, sw, spikeH);
+      // блики на левых гранях шипов
+      ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+      ctx.lineWidth = Math.max(1, 0.022 * S);
+      ctx.beginPath();
+      for (let k = 0; k < n; k++) {
+        const bx0 = sx + k * step + step * 0.08;
+        const bx1 = sx + (k + 1) * step - step * 0.08;
+        const bxc = (bx0 + bx1) / 2;
+        ctx.moveTo(bx0 + step * 0.03, baseY + 1);
+        ctx.lineTo(bxc, baseY + spikeH - 2);
+      }
+      ctx.stroke();
+      ctx.restore();
       ctx.stroke();
       ctx.restore();
     }
@@ -3056,28 +3665,46 @@ function drawPlatforms() {
 // Потоки воздуха: вертикальные штрихи, летящие вверх, и синяя стрелка
 function drawWinds() {
   const camTop = viewCam + viewH;
+  const q = QUALITY[qualityLevel];
   for (let i = 0; i < winds.length; i++) {
     const w = winds[i];
     if (w.y + w.h / 2 < viewCam - 1 || w.y - w.h / 2 > camTop + 1) continue;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,255,255,0.4)';
-    ctx.lineWidth = Math.max(1.5, 0.035 * S);
+    const gx0 = X(w.x - w.w / 2), gw = w.w * S;
+    const gy0 = Y(w.y + w.h / 2), gh = w.h * S;
+    if (q.glow) {
+      const grw = ctx.createLinearGradient(0, gy0, 0, gy0 + gh);
+      grw.addColorStop(0, 'rgba(43,123,255,0)');
+      grw.addColorStop(0.5, 'rgba(43,123,255,0.14)');
+      grw.addColorStop(1, 'rgba(43,123,255,0)');
+      ctx.fillStyle = grw;
+      rrPx(ctx, gx0, gy0, gw, gh, Math.min(gw, gh) * 0.35);
+      ctx.fill();
+    }
     ctx.lineCap = 'round';
     const n = Math.max(4, Math.round(w.w / 0.7));
-    ctx.beginPath();
     for (let j = 0; j < n; j++) {
       const wx = w.x - w.w / 2 + (j + 0.5) / n * w.w + Math.sin(w.phase + j) * 0.15;
       const t = ((gameTime * 0.75 + j * 0.31 + w.phase) % 1 + 1) % 1;
       const wy = w.y - w.h / 2 + t * w.h;
-      ctx.moveTo(X(wx), Y(wy));
-      ctx.lineTo(X(wx), Y(wy + 0.62));
+      const fade = Math.sin(Math.PI * t);
+      if (fade <= 0.02) continue;
+      const sxw = X(wx), syw = Y(wy);
+      ctx.strokeStyle = 'rgba(255,255,255,' + (0.45 * fade).toFixed(3) + ')';
+      ctx.lineWidth = Math.max(1.3, 0.033 * S * (0.6 + 0.4 * fade));
+      ctx.beginPath();
+      ctx.moveTo(sxw, syw);
+      ctx.lineTo(sxw, syw - (0.62 * S) * (0.55 + 0.45 * fade));
+      ctx.stroke();
     }
-    ctx.stroke();
-    // Синяя стрелка вверх по центру
+    // Синяя стрелка вверх по центру: с белой обводкой и сиянием
     const ax = X(w.x), ay = Y(w.y + Math.sin(gameTime * 3 + w.phase) * 0.2);
     const ah = Math.max(8, 0.26 * S);
-    ctx.fillStyle = COL.blue;
-    ctx.globalAlpha = 0.75;
+    if (q.glow) {
+      ctx.globalAlpha = 0.3 + 0.1 * Math.sin(gameTime * 3 + w.phase);
+      ctx.drawImage(blueGlowSpr, ax - ah * 1.8, ay - ah * 1.8, ah * 3.6, ah * 3.6);
+      ctx.globalAlpha = 1;
+    }
     ctx.beginPath();
     ctx.moveTo(ax, ay - ah);
     ctx.lineTo(ax - ah * 0.62, ay);
@@ -3087,7 +3714,12 @@ function drawWinds() {
     ctx.lineTo(ax + ah * 0.22, ay);
     ctx.lineTo(ax + ah * 0.62, ay);
     ctx.closePath();
+    ctx.fillStyle = COL.blue;
+    ctx.globalAlpha = 0.85;
     ctx.fill();
+    ctx.strokeStyle = COL.white;
+    ctx.lineWidth = Math.max(1.2, 0.035 * S);
+    ctx.stroke();
     ctx.restore();
   }
 }
@@ -3103,9 +3735,10 @@ function drawFishSprite(sx, sy, scale, angle) {
 
 function drawFishChains() {
   const camTop = viewCam + viewH;
+  const q = QUALITY[qualityLevel];
   // Ниточки всех рыбок — одним путём и одним штрихом
   let any = false;
-  ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.26)';
   ctx.lineWidth = Math.max(1.2, 0.028 * S);
   ctx.beginPath();
   for (let i = 0; i < fishes.length; i++) {
@@ -3119,14 +3752,32 @@ function drawFishChains() {
     any = true;
   }
   if (any) ctx.stroke();
-  // Сами рыбки — заранее нарисованным спрайтом
+  // Сами рыбки — заранее нарисованным спрайтом, с сиянием и пробегающей искрой
   for (let i = 0; i < fishes.length; i++) {
     const f = fishes[i];
     if (!f.alive) continue;
     if (f.y < viewCam - 3 || f.y > camTop + 3) continue;
     const sx = X(f.x), sy = Y(f.y);
     const sc = S * (1 + 0.03 * Math.sin(gameTime * 3 + f.phase));
+    if (q.glow) {
+      const gr = sc * 1.35;
+      ctx.save();
+      ctx.globalAlpha = 0.25 + 0.1 * Math.sin(gameTime * 3.4 + f.phase);
+      ctx.drawImage(blueGlowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
+      ctx.restore();
+    }
     drawFishSprite(sx, sy, sc, Math.sin(gameTime * 2.1 + f.phase) * 0.16);
+    if (q.glow) {
+      const tw = Math.sin(gameTime * 2.4 + f.phase * 1.7);
+      if (tw > 0.74) {
+        const k2 = (tw - 0.74) / 0.26;
+        const ss = sc * 0.48 * k2;
+        ctx.save();
+        ctx.globalAlpha = k2 * 0.9;
+        ctx.drawImage(sparkWSpr, sx + sc * 0.08 - ss, sy - sc * 0.34 - ss, ss * 2, ss * 2);
+        ctx.restore();
+      }
+    }
   }
 }
 
@@ -3146,6 +3797,7 @@ function drawHeartSprite(cx, cy, sizePx) {
 }
 
 function drawHearts() {
+  const q = QUALITY[qualityLevel];
   for (let i = 0; i < hearts.length; i++) {
     const h = hearts[i];
     if (h.taken) continue;
@@ -3154,7 +3806,18 @@ function drawHearts() {
     const pulse = 1 + 0.07 * Math.sin(gameTime * 4.5 + h.phase);
     const b = h.born === undefined ? 1 : h.born;
     const bs = 0.35 + 0.65 * Math.min(1, b);
-    drawHeartSprite(sx, sy, 0.55 * S * pulse * bs);
+    if (q.glow) {
+      const gr = 0.95 * S * pulse * bs;
+      ctx.save();
+      ctx.globalAlpha = 0.26 + 0.1 * Math.sin(gameTime * 4.5 + h.phase);
+      ctx.drawImage(blueGlowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.translate(sx, sy);
+    ctx.rotate(Math.sin(gameTime * 2.4 + h.phase) * 0.12);
+    drawHeartSprite(0, 0, 0.55 * S * pulse * bs);
+    ctx.restore();
   }
 }
 
@@ -3185,12 +3848,32 @@ function drawBonuses() {
     const sx = X(b.x), sy = Y(b.y);
     const pulse = 1 + 0.08 * Math.sin(gameTime * 5 + b.phase);
     const r = 0.62 * S * pulse;
+    const q = QUALITY[qualityLevel];
     // Мягкое свечение вокруг бонуса (синее или красное у ракеты)
     ctx.save();
     const gr = r * 2.3;
-    ctx.globalAlpha = 0.3 + 0.12 * Math.sin(gameTime * 5 + b.phase);
+    ctx.globalAlpha = 0.32 + 0.12 * Math.sin(gameTime * 5 + b.phase);
     ctx.drawImage(b.type === 'rocket' ? glowSpr : blueGlowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
     ctx.restore();
+    // Пульсирующее кольцо и вращающиеся спутники-искры
+    if (q.glow) {
+      ctx.save();
+      ctx.strokeStyle = b.type === 'rocket' ? COL.red : COL.blue;
+      ctx.lineWidth = Math.max(1.2, 0.03 * S);
+      ctx.globalAlpha = 0.3 + 0.18 * Math.sin(gameTime * 4.2 + b.phase);
+      ctx.beginPath();
+      ctx.arc(sx, sy, r * 1.38, 0, TAU);
+      ctx.stroke();
+      ctx.fillStyle = b.type === 'rocket' ? COL.red : COL.white;
+      for (let k = 0; k < 3; k++) {
+        const oa = gameTime * 1.7 + b.phase + k * TAU / 3;
+        ctx.globalAlpha = 0.55 + 0.35 * Math.sin(gameTime * 6 + k * 2.1 + b.phase);
+        ctx.beginPath();
+        ctx.arc(sx + Math.cos(oa) * r * 1.38, sy + Math.sin(oa) * r * 1.38, Math.max(1.5, 0.06 * S), 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
     ctx.globalAlpha = 1;
     ctx.save();
     ctx.translate(sx, sy);
@@ -3246,6 +3929,7 @@ function drawBonuses() {
 
 function drawSaws() {
   const camTop = viewCam + viewH;
+  const q = QUALITY[qualityLevel];
   for (let i = 0; i < saws.length; i++) {
     const s = saws[i];
     const sx = X(s.x), sy = Y(s.y);
@@ -3295,6 +3979,15 @@ function drawSaws() {
       ctx.restore();
     }
 
+    // Постоянное красное свечение вокруг пилы
+    if (q.glow) {
+      const pulse2 = 0.5 + 0.5 * Math.sin(gameTime * 5 + s.spin * 0.4);
+      const gr0 = rpx * 1.85;
+      ctx.save();
+      ctx.globalAlpha = 0.16 + 0.1 * pulse2;
+      ctx.drawImage(glowSpr, sx - gr0, sy - gr0, gr0 * 2, gr0 * 2);
+      ctx.restore();
+    }
     // Предупреждающее красное свечение (спрайт вместо градиента каждый кадр)
     if (s.nearTop || (s.y > camTop - 0.8 && s.y < camTop + 4.5)) {
       const pulse = 0.55 + 0.45 * Math.sin(gameTime * 11 + s.spin * 0.3);
@@ -3304,11 +3997,20 @@ function drawSaws() {
       ctx.drawImage(glowSpr, sx - gr, sy - gr, gr * 2, gr * 2);
       ctx.restore();
     }
-    // Пила — повёрнутый спрайт
+    // Пила — повёрнутый спрайт; у движущихся — полупрозрачный шлейф-призрак
+    const k = rpx / 108;
+    const dirSign = (s.spinV || 1) >= 0 ? 1 : -1;
+    if (s.type !== 's' && q.glow) {
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(s.spin - dirSign * 0.3);
+      ctx.globalAlpha = 0.2;
+      ctx.drawImage(sawSpr, -128 * k, -128 * k, 256 * k, 256 * k);
+      ctx.restore();
+    }
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(s.spin);
-    const k = rpx / 108;
     ctx.drawImage(sawSpr, -128 * k, -128 * k, 256 * k, 256 * k);
     ctx.restore();
   }
@@ -3329,14 +4031,18 @@ function drawLasers() {
       ctx.save();
       if (l.warn) ctx.translate(Math.sin(gameTime * 70 + l.phase) * 0.05 * S, 0);
       if (l.active) {
-        ctx.globalAlpha = 0.28;
+        const flick = 0.85 + 0.15 * Math.sin(gameTime * 90 + l.phase);
+        ctx.globalAlpha = 0.12;
         ctx.strokeStyle = COL.red;
-        ctx.lineWidth = Math.max(9, 0.34 * S);
+        ctx.lineWidth = Math.max(15, 0.62 * S) * flick;
         ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = Math.max(9, 0.34 * S) * flick;
         ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
         ctx.globalAlpha = 1;
         ctx.strokeStyle = COL.red;
-        ctx.lineWidth = Math.max(4, 0.13 * S);
+        ctx.lineWidth = Math.max(4, 0.13 * S) * flick;
         ctx.beginPath(); ctx.moveTo(sx, y0); ctx.lineTo(sx, y1); ctx.stroke();
         ctx.strokeStyle = COL.white;
         ctx.lineWidth = Math.max(1.5, 0.045 * S);
@@ -3357,6 +4063,15 @@ function drawLasers() {
       }
       ctx.setLineDash([]);
       ctx.globalAlpha = 1;
+      // Свечение на излучателях
+      if ((l.active || l.warn) && QUALITY[qualityLevel].glow) {
+        const eg = Math.max(nodeW, nodeH) * 1.7;
+        ctx.save();
+        ctx.globalAlpha = l.active ? 0.4 + 0.15 * Math.sin(gameTime * 18 + l.phase) : 0.22 + 0.2 * Math.abs(Math.sin(gameTime * 22));
+        ctx.drawImage(glowSpr, sx - eg, y0 - eg, eg * 2, eg * 2);
+        ctx.drawImage(glowSpr, sx - eg, y1 - eg, eg * 2, eg * 2);
+        ctx.restore();
+      }
       // Излучатели сверху и снизу
       for (let s2 = -1; s2 <= 1; s2 += 2) {
         const ny = s2 < 0 ? y0 : y1;
@@ -3391,14 +4106,18 @@ function drawLasers() {
     ctx.translate(jx, jy);
     if (l.active) {
       // Красный луч с белой сердцевиной и свечением
-      ctx.globalAlpha = 0.28;
+      const flick = 0.85 + 0.15 * Math.sin(gameTime * 90 + l.phase);
+      ctx.globalAlpha = 0.12;
       ctx.strokeStyle = COL.red;
-      ctx.lineWidth = Math.max(9, 0.34 * S);
+      ctx.lineWidth = Math.max(15, 0.62 * S) * flick;
       ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = Math.max(9, 0.34 * S) * flick;
       ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
       ctx.globalAlpha = 1;
       ctx.strokeStyle = COL.red;
-      ctx.lineWidth = Math.max(4, 0.13 * S);
+      ctx.lineWidth = Math.max(4, 0.13 * S) * flick;
       ctx.beginPath(); ctx.moveTo(x0, sy); ctx.lineTo(x1, sy); ctx.stroke();
       ctx.strokeStyle = COL.white;
       ctx.lineWidth = Math.max(1.5, 0.045 * S);
@@ -3421,6 +4140,15 @@ function drawLasers() {
     }
     ctx.setLineDash([]);
     ctx.globalAlpha = 1;
+    // Свечение на излучателях
+    if ((l.active || l.warn) && QUALITY[qualityLevel].glow) {
+      const eg = Math.max(nodeW, nodeH) * 1.7;
+      ctx.save();
+      ctx.globalAlpha = l.active ? 0.4 + 0.15 * Math.sin(gameTime * 18 + l.phase) : 0.22 + 0.2 * Math.abs(Math.sin(gameTime * 22));
+      ctx.drawImage(glowSpr, x0 - eg, sy - eg, eg * 2, eg * 2);
+      ctx.drawImage(glowSpr, x1 - eg, sy - eg, eg * 2, eg * 2);
+      ctx.restore();
+    }
     // Излучатели по краям луча
     for (let s = -1; s <= 1; s += 2) {
       const nx = s < 0 ? x0 : x1;
@@ -3532,8 +4260,8 @@ function drawEar(g, skin, sign, fold) {
   g.lineTo(cx + (b2x - cx) * k, cy + (b2y - cy) * k);
   g.closePath();
   g.save();
-  g.globalAlpha *= 0.55;
-  g.fillStyle = skin.line;
+  g.globalAlpha *= 0.6;
+  g.fillStyle = skin.collar;
   g.fill();
   g.restore();
 }
@@ -3541,6 +4269,7 @@ function drawEar(g, skin, sign, fold) {
 // Локальная отрисовка кота: центр (0,0), радиус 1, ось Y вниз (экранная)
 function drawCatLocal(g, skin, blink, fold, lx, ly, squeeze) {
   const sq = squeeze || 0;
+  const dark = skin.body === COL.black;
   // Внешний белый контур-обводка: кот читается на любом фоне и поверх любых плит
   g.save();
   g.strokeStyle = COL.white;
@@ -3563,13 +4292,38 @@ function drawCatLocal(g, skin, blink, fold, lx, ly, squeeze) {
   drawEar(g, skin, -1, fold);
   drawEar(g, skin, 1, fold);
 
-  // Тело-шар
+  // Тело-шар: базовый цвет + объём (блик, тень, синий контровой свет)
+  g.save();
   g.beginPath();
   g.arc(0, 0, 1, 0, TAU);
+  g.clip();
   g.fillStyle = skin.body;
-  g.fill();
+  g.fillRect(-1.1, -1.1, 2.2, 2.2);
+  const hgr = g.createRadialGradient(-0.36, -0.42, 0.05, -0.36, -0.42, 1.05);
+  hgr.addColorStop(0, dark ? 'rgba(43,123,255,0.42)' : 'rgba(255,255,255,0.55)');
+  hgr.addColorStop(0.55, 'rgba(255,255,255,0.06)');
+  hgr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = hgr;
+  g.fillRect(-1.1, -1.1, 2.2, 2.2);
+  if (!dark) {
+    const sgr = g.createRadialGradient(0.35, 0.5, 0.1, 0.35, 0.5, 1.1);
+    sgr.addColorStop(0, 'rgba(0,0,0,0.26)');
+    sgr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = sgr;
+    g.fillRect(-1.1, -1.1, 2.2, 2.2);
+  }
+  const bgr = g.createLinearGradient(0, 0.1, 0, 1.05);
+  bgr.addColorStop(0, 'rgba(43,123,255,0)');
+  bgr.addColorStop(1, dark ? 'rgba(43,123,255,0.4)' : 'rgba(43,123,255,0.26)');
+  g.fillStyle = bgr;
+  g.fillRect(-1.1, -1.1, 2.2, 2.2);
+  g.restore();
+
+  // Обводка тела
+  g.beginPath();
+  g.arc(0, 0, 1, 0, TAU);
   g.strokeStyle = skin.line;
-  g.lineWidth = 0.07;
+  g.lineWidth = 0.075;
   g.stroke();
 
   // Мягкий блик по верхнему краю тела («контровой свет»)
@@ -3582,6 +4336,14 @@ function drawCatLocal(g, skin, blink, fold, lx, ly, squeeze) {
   g.arc(0, 0, 0.84, Math.PI * 1.1, Math.PI * 1.62);
   g.stroke();
   g.restore();
+
+  // Румянец на щёчках
+  g.fillStyle = 'rgba(255,34,51,0.16)';
+  for (let s = -1; s <= 1; s += 2) {
+    g.beginPath();
+    g.ellipse(s * 0.62, 0.19, 0.13, 0.08, 0, 0, TAU);
+    g.fill();
+  }
 
   // Лапки
   for (let s = -1; s <= 1; s += 2) {
@@ -3600,22 +4362,22 @@ function drawCatLocal(g, skin, blink, fold, lx, ly, squeeze) {
     g.moveTo(-0.07, 0.03); g.lineTo(-0.07, 0.14);
     g.moveTo(0.07, 0.03); g.lineTo(0.07, 0.14);
     g.stroke();
+    // блик на лапке
+    g.strokeStyle = dark ? 'rgba(43,123,255,0.55)' : 'rgba(255,255,255,0.5)';
+    g.lineWidth = 0.035;
+    g.beginPath(); g.arc(0, 0, 0.16, Math.PI * 1.05, Math.PI * 1.6); g.stroke();
     g.restore();
   }
 
-  // Ошейник (красная полоса, обрезанная по кругу тела)
+  // Ошейник (полоса, обрезанная по кругу тела) с бликом
   g.save();
   g.beginPath();
   g.arc(0, 0, 0.99, 0, TAU);
   g.clip();
   g.fillStyle = skin.collar;
   g.fillRect(-1.05, 0.4, 2.1, 0.22);
-  g.restore();
-  // Границы ошейника
-  g.save();
-  g.beginPath();
-  g.arc(0, 0, 0.99, 0, TAU);
-  g.clip();
+  g.fillStyle = 'rgba(255,255,255,0.35)';
+  g.fillRect(-1.05, 0.43, 2.1, 0.035);
   g.strokeStyle = skin.line;
   g.lineWidth = 0.03;
   g.beginPath();
@@ -3624,61 +4386,103 @@ function drawCatLocal(g, skin, blink, fold, lx, ly, squeeze) {
   g.stroke();
   g.restore();
 
-  // Бубенчик
-  g.beginPath();
-  g.arc(0, 0.6, 0.155, 0, TAU);
+  // Бубенчик с объёмом
+  g.save();
+  g.beginPath(); g.arc(0, 0.6, 0.155, 0, TAU);
+  g.clip();
   g.fillStyle = skin.bell;
-  g.fill();
+  g.fillRect(-0.2, 0.4, 0.4, 0.4);
+  const bellGr = g.createRadialGradient(-0.05, 0.54, 0.01, 0, 0.6, 0.2);
+  bellGr.addColorStop(0, 'rgba(255,255,255,0.85)');
+  bellGr.addColorStop(0.55, 'rgba(255,255,255,0.05)');
+  bellGr.addColorStop(1, 'rgba(0,0,0,0.35)');
+  g.fillStyle = bellGr;
+  g.fillRect(-0.2, 0.4, 0.4, 0.4);
+  g.restore();
+  g.beginPath(); g.arc(0, 0.6, 0.155, 0, TAU);
   g.strokeStyle = skin.line;
   g.lineWidth = 0.06;
   g.stroke();
   g.fillStyle = COL.black;
-  g.beginPath(); g.arc(0, 0.66, 0.045, 0, TAU); g.fill();
+  g.beginPath(); g.arc(0, 0.665, 0.045, 0, TAU); g.fill();
   g.fillStyle = COL.white;
-  g.beginPath(); g.arc(-0.05, 0.55, 0.035, 0, TAU); g.fill();
+  g.beginPath(); g.arc(-0.055, 0.555, 0.036, 0, TAU); g.fill();
 
-  // Глаза (прищур при быстром полёте)
+  // Глаза (прищур при быстром полёте): с синей радужкой и двумя бликами
   const eyeOpen = Math.max(0.12, 1 - blink * 0.92 - sq * 0.38);
   for (let s = -1; s <= 1; s += 2) {
     const ex = s * 0.34, ey = -0.12;
-    g.fillStyle = skin.eye;
+    g.save();
     g.beginPath();
     g.ellipse(ex, ey, 0.25, 0.29 * Math.max(0.08, eyeOpen), 0, 0, TAU);
+    g.fillStyle = skin.eye;
     g.fill();
+    g.clip();
+    const eg = g.createLinearGradient(0, ey - 0.3, 0, ey + 0.05);
+    eg.addColorStop(0, 'rgba(0,0,0,0.24)');
+    eg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = eg;
+    g.fillRect(ex - 0.3, ey - 0.35, 0.6, 0.7);
+    g.restore();
     if (eyeOpen > 0.3) {
       const px = ex + lx * 0.09, py = ey + ly * 0.11;
+      g.fillStyle = COL.blue;
+      g.beginPath(); g.arc(px, py, 0.155, 0, TAU); g.fill();
       g.fillStyle = skin.pupil;
-      g.beginPath(); g.arc(px, py, 0.13, 0, TAU); g.fill();
-      g.fillStyle = skin.eye;
-      g.beginPath(); g.arc(px - 0.045, py - 0.05, 0.04, 0, TAU); g.fill();
+      g.beginPath(); g.arc(px, py, 0.105, 0, TAU); g.fill();
+      g.fillStyle = COL.white;
+      g.beginPath(); g.arc(px - 0.055, py - 0.065, 0.05, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(255,255,255,0.75)';
+      g.beginPath(); g.arc(px + 0.052, py + 0.055, 0.026, 0, TAU); g.fill();
     }
+    // тонкий контур глаза
+    g.save();
+    g.globalAlpha *= 0.3;
+    g.strokeStyle = skin.line;
+    g.lineWidth = 0.03;
+    g.beginPath();
+    g.ellipse(ex, ey, 0.25, 0.29 * Math.max(0.08, eyeOpen), 0, 0, TAU);
+    g.stroke();
+    g.restore();
   }
 
-  // Носик
+  // Носик с бликом
   g.fillStyle = skin.line;
   g.beginPath();
   g.moveTo(-0.09, 0.1); g.lineTo(0.09, 0.1); g.lineTo(0, 0.235);
   g.closePath(); g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.55)';
+  g.beginPath();
+  g.ellipse(-0.025, 0.135, 0.03, 0.018, -0.4, 0, TAU);
+  g.fill();
 
-  // Рот «w»
+  // Рот: «w» в покое, при быстром полёте — удивлённый «о»
   g.strokeStyle = skin.line;
   g.lineWidth = 0.045;
   g.lineCap = 'round';
-  g.beginPath();
-  g.moveTo(0, 0.235);
-  g.quadraticCurveTo(-0.055, 0.325, -0.14, 0.29);
-  g.moveTo(0, 0.235);
-  g.quadraticCurveTo(0.055, 0.325, 0.14, 0.29);
-  g.stroke();
+  if (sq > 0.3) {
+    g.fillStyle = COL.red;
+    g.beginPath();
+    g.ellipse(0, 0.3, 0.115, 0.078, 0, 0, TAU);
+    g.fill();
+    g.stroke();
+  } else {
+    g.beginPath();
+    g.moveTo(0, 0.235);
+    g.quadraticCurveTo(-0.055, 0.325, -0.14, 0.29);
+    g.moveTo(0, 0.235);
+    g.quadraticCurveTo(0.055, 0.325, 0.14, 0.29);
+    g.stroke();
+  }
 
-  // Усы
-  g.lineWidth = 0.04;
+  // Усы (с легким изгибом)
+  g.lineWidth = 0.038;
   for (let s = -1; s <= 1; s += 2) {
     for (let i = 0; i < 3; i++) {
       const y0 = 0.09 + i * 0.105;
       g.beginPath();
       g.moveTo(s * 0.36, y0);
-      g.lineTo(s * 0.97, y0 + (i - 1) * 0.105);
+      g.quadraticCurveTo(s * 0.68, y0 + (i - 1) * 0.022 - 0.015, s * 0.97, y0 + (i - 1) * 0.115);
       g.stroke();
     }
   }
@@ -3756,12 +4560,13 @@ function drawCatFigure() {
     alpha *= (Math.sin(gameTime * 44) > 0) ? 0.95 : 0.32;
   }
   const px = X(rcatX), py = Y(rcatY);
-  // Мягкое свечение вокруг кота при активных бонусах и защите
-  if (QUALITY[qualityLevel].glow && (state === 'playing' || state === 'paused') && (starT > 0 || rocketT > 0 || x2T > 0 || runShield || magnetT > 0)) {
-    const gr = S * 1.85;
+  // Мягкое свечение вокруг кота: слабое всегда, ярче — при активных бонусах и защите
+  if (QUALITY[qualityLevel].glow && (state === 'playing' || state === 'paused')) {
+    const gr = S * 1.8;
+    const boosted = (starT > 0 || rocketT > 0 || x2T > 0 || runShield || magnetT > 0);
     ctx.save();
-    ctx.globalAlpha = 0.24 + 0.07 * Math.sin(gameTime * 6);
-    ctx.drawImage(rocketT > 0 ? glowSpr : blueGlowSpr, px - gr, py - gr, gr * 2, gr * 2);
+    ctx.globalAlpha = boosted ? (0.24 + 0.07 * Math.sin(gameTime * 6)) : (0.15 + 0.04 * Math.sin(gameTime * 3.2));
+    ctx.drawImage(boosted && rocketT > 0 ? glowSpr : blueGlowSpr, px - gr, py - gr, gr * 2, gr * 2);
     ctx.restore();
   }
   ctx.save();
@@ -3939,11 +4744,24 @@ function drawHUD() {
   ctx.textBaseline = 'top';
   ctx.lineJoin = 'round';
 
-  // Высота (счёт)
+  // Высота (счёт) на стеклянной плашке с синим акцентом
   const scoreFont = Math.round(Math.max(22, Math.min(34, W * 0.062)));
   ctx.font = '900 ' + scoreFont + 'px ' + FONT;
   ctx.textAlign = 'left';
   const scoreText = score + ' м';
+  const scoreW = ctx.measureText(scoreText).width;
+  const pillH = scoreFont + 14;
+  const pillY = topY - 7;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  rrPx(ctx, xLeft - 12, pillY, scoreW + 32, pillH, pillH / 2);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = COL.blue;
+  rrPx(ctx, xLeft - 7.5, pillY + 5, 3.5, pillH - 10, 2);
+  ctx.fill();
+  ctx.restore();
   ctx.lineWidth = 6;
   ctx.strokeStyle = COL.black;
   ctx.strokeText(scoreText, xLeft, topY);
@@ -3971,7 +4789,7 @@ function drawHUD() {
     ctx.fillText(st, xLeft, sy2);
   }
 
-  // Рыбки (валюта) — спрайт рыбки вместо векторной отрисовки
+  // Рыбки (валюта) — спрайт рыбки с сиянием на стеклянной плашке
   const fishFont = Math.round(Math.max(18, Math.min(28, W * 0.052)));
   ctx.font = '900 ' + fishFont + 'px ' + FONT;
   const fishText = String(profile.fish);
@@ -3979,8 +4797,23 @@ function drawHUD() {
   const iw = fishFont * 1.25;
   const totalW = iw + 6 + tw;
   const bx = xCenter - totalW / 2;
+  const fPillH = fishFont + 14;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  rrPx(ctx, bx - 13, topY - 7, totalW + 26, fPillH, fPillH / 2);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
   const fs = fishFont * 1.05; // пикселей на мировой юнит
   const fk = fs / 100;
+  if (QUALITY[qualityLevel].glow) {
+    ctx.save();
+    ctx.globalAlpha = 0.32 + 0.08 * Math.sin(gameTime * 3);
+    const fg = fs * 0.78;
+    ctx.drawImage(blueGlowSpr, (bx + iw * 0.55) - fg, (topY + fishFont * 0.5) - fg, fg * 2, fg * 2);
+    ctx.restore();
+  }
   ctx.drawImage(fishSpr,
     (bx + iw * 0.55) - 72 * fk, (topY + fishFont * 0.5) - 48 * fk,
     128 * fk, 96 * fk);
@@ -3991,17 +4824,34 @@ function drawHUD() {
   ctx.fillStyle = COL.white;
   ctx.fillText(fishText, bx + iw + 6, topY);
 
-  // Жизни (сердечки справа, спрайтом): заполненные — белые, потерянные — гашёные
+  // Жизни (сердечки справа, спрайтом) на стеклянной плашке
   const hs = Math.max(12, Math.min(16, W * 0.034));
   const heartY = topY + scoreFont * 0.45;
+  const heartStep = hs * 1.65;
+  const hPad = Math.max(5, hs * 0.4);
+  const hPillW = (maxLives - 1) * heartStep + hs * 1.4 + hPad * 2;
+  const hPillX = xRight - hs - (maxLives - 1) * heartStep - hs * 0.7 - hPad;
+  ctx.save();
+  ctx.fillStyle = 'rgba(0,0,0,0.5)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  rrPx(ctx, hPillX, heartY - hs * 0.95, hPillW, hs * 1.9, hs * 0.95);
+  ctx.fill(); ctx.stroke();
+  ctx.restore();
   let hx = xRight - hs;
   for (let i = 0; i < maxLives; i++) {
     const on = i < lives;
     ctx.save();
     ctx.globalAlpha = on ? 1 : 0.26;
+    if (on && lives === 1 && QUALITY[qualityLevel].glow) {
+      ctx.save();
+      ctx.globalAlpha = 0.35 + 0.2 * Math.sin(gameTime * 8);
+      ctx.drawImage(glowSpr, hx - hs * 1.3, heartY - hs * 1.3, hs * 2.6, hs * 2.6);
+      ctx.restore();
+    }
     drawHeartSprite(hx, heartY, hs * 1.25);
     ctx.restore();
-    hx -= hs * 1.65;
+    hx -= heartStep;
   }
   // Значок щита под жизнями, если активен
   if (runShield) {
@@ -4044,12 +4894,21 @@ function drawHUD() {
 
   // Плашка испытания под HUD
   if (trial.active && !trial.done) {
-    ctx.font = '900 ' + Math.round(Math.max(13, Math.min(17, W * 0.038))) + 'px ' + FONT;
+    const tfs = Math.round(Math.max(13, Math.min(17, W * 0.038)));
+    ctx.font = '900 ' + tfs + 'px ' + FONT;
     ctx.textAlign = 'center';
+    const tt = trial.failed ? 'ИСПЫТАНИЕ ПРОВАЛЕНО' : 'ИСПЫТАНИЕ';
+    const ttw = ctx.measureText(tt).width;
+    const ty = topY + scoreFont + 8 + (statParts.length ? statFont + 6 : 0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.58)';
+    ctx.strokeStyle = 'rgba(255,34,51,0.75)';
+    ctx.lineWidth = 1.5;
+    rrPx(ctx, xCenter - ttw / 2 - 12, ty - 4, ttw + 24, tfs + 10, (tfs + 10) / 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
     ctx.lineWidth = 5;
     ctx.strokeStyle = COL.black;
-    const ty = topY + scoreFont + 8 + (statParts.length ? statFont + 6 : 0);
-    const tt = trial.failed ? 'ИСПЫТАНИЕ ПРОВАЛЕНО' : 'ИСПЫТАНИЕ';
     ctx.strokeText(tt, xCenter, ty);
     ctx.fillStyle = COL.red;
     ctx.fillText(tt, xCenter, ty);
@@ -4067,24 +4926,50 @@ function drawBanner() {
   if (banner.t <= 0 || state !== 'playing') return;
   const a = Math.min(1, banner.t / 0.4);
   const cy = H * 0.3;
+  const elapsed = 2.2 - banner.t;
+  const inK = Math.min(1, elapsed / 0.22);
+  const sc = 0.78 + 0.22 * (1 - Math.pow(1 - inK, 3)) + 0.03 * Math.sin(inK * Math.PI);
+  const mainFont = Math.round(Math.max(24, Math.min(40, W * 0.09)));
+  const subFont = Math.round(Math.max(14, Math.min(20, W * 0.045)));
   ctx.save();
   ctx.globalAlpha = a;
+  ctx.font = '900 ' + mainFont + 'px ' + FONT;
+  const tw = ctx.measureText(banner.text).width;
+  const bw = Math.min(W - 28, Math.max(tw + 70, W * 0.72));
+  const by = cy - mainFont * 0.62;
+  const bh = banner.sub ? mainFont * 1.9 + subFont * 0.5 : mainFont * 1.35;
+  // Тёмная плашка-баннер с тонкой рамкой и красными акцентами
+  ctx.fillStyle = 'rgba(0,0,0,0.64)';
+  rrPx(ctx, W / 2 - bw / 2, by, bw, bh, 18);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = COL.red;
+  rrPx(ctx, W / 2 - bw / 2 + 10, cy - mainFont * 0.55, 4, mainFont * 1.1, 2);
+  ctx.fill();
+  rrPx(ctx, W / 2 + bw / 2 - 14, cy - mainFont * 0.55, 4, mainFont * 1.1, 2);
+  ctx.fill();
+  // Текст с лёгким «выпрыгиванием»
+  ctx.translate(W / 2, cy);
+  ctx.scale(sc, sc);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  ctx.font = '900 ' + Math.round(Math.max(24, Math.min(40, W * 0.09))) + 'px ' + FONT;
+  ctx.font = '900 ' + mainFont + 'px ' + FONT;
   ctx.lineWidth = 8;
   ctx.strokeStyle = COL.black;
-  ctx.strokeText(banner.text, W / 2, cy);
+  ctx.strokeText(banner.text, 0, 0);
   ctx.fillStyle = COL.red;
-  ctx.fillText(banner.text, W / 2, cy);
+  ctx.fillText(banner.text, 0, 0);
   if (banner.sub) {
-    const subY = cy + Math.max(24, W * 0.075);
-    ctx.font = '800 ' + Math.round(Math.max(14, Math.min(20, W * 0.045))) + 'px ' + FONT;
+    const subY = mainFont * 0.95;
+    ctx.font = '800 ' + subFont + 'px ' + FONT;
     ctx.lineWidth = 5;
-    ctx.strokeText(banner.sub, W / 2, subY);
+    ctx.strokeStyle = COL.black;
+    ctx.strokeText(banner.sub, 0, subY);
     ctx.fillStyle = COL.white;
-    ctx.fillText(banner.sub, W / 2, subY);
+    ctx.fillText(banner.sub, 0, subY);
   }
   ctx.restore();
 }
@@ -4126,7 +5011,35 @@ function smoothView() {
   rcatY = catPrevY + (cat.y - catPrevY) * a;
 }
 
+// Скоростные штрихи по краям экрана при быстром полёте
+function drawSpeedLines() {
+  if (state !== 'playing' || !QUALITY[qualityLevel].speedlines) return;
+  const spd = Math.hypot(cat.vx, cat.vy);
+  if (spd < 13) return;
+  const k = Math.min(1, (spd - 13) / 9);
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,' + (0.14 + 0.2 * k).toFixed(3) + ')';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(1.5, W * 0.004);
+  ctx.beginPath();
+  const n = 16;
+  for (let i = 0; i < n; i++) {
+    const seed = i * 127.1;
+    const rx = (Math.sin(seed) * 0.5 + 0.5) * 0.16 * W + 4;
+    const side = i % 2 === 0 ? 1 : -1;
+    const x = side < 0 ? rx : W - rx;
+    const speed = 300 + (i % 5) * 60;
+    let y = (Math.abs(Math.sin(seed * 1.7)) * H + gameTime * speed) % H;
+    const len = (16 + (i % 4) * 10) * (0.5 + k);
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + len);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 function drawOverlayFx() {
+  drawSpeedLines();
   // Виньетка: затемнение краёв экрана для глубины
   if (vignetteGrad && QUALITY[qualityLevel].vignette) {
     ctx.save();
@@ -4500,30 +5413,79 @@ function drawThemePreview(cv, id) {
   g.fillStyle = COL.black;
   g.fillRect(0, 0, w, h);
   const wallW = Math.round(w * 0.3);
-  g.fillStyle = th.wall;
-  g.fillRect(0, 0, wallW, h);
-  g.fillRect(w - wallW, 0, wallW, h);
-  g.strokeStyle = th.mortar;
-  g.lineWidth = 2;
-  for (let y = 14; y < h; y += 16) {
-    g.beginPath();
-    g.moveTo(0, y); g.lineTo(wallW, y);
-    g.moveTo(w - wallW, y); g.lineTo(w, y);
-    g.stroke();
+  // Шахта с сиянием акцента
+  const bgGrad = g.createLinearGradient(0, 0, 0, h);
+  bgGrad.addColorStop(0, rgbaOf(th.accent, 0.32));
+  bgGrad.addColorStop(0.6, rgbaOf(th.accent, 0.05));
+  bgGrad.addColorStop(1, rgbaOf(th.accent, 0.14));
+  g.fillStyle = bgGrad;
+  g.fillRect(wallW, 0, w - wallW * 2, h);
+  // Стены с кладкой
+  const rowH = 12, bwPx = 22;
+  for (let side = 0; side < 2; side++) {
+    const wx = side === 0 ? 0 : w - wallW;
+    g.fillStyle = th.wall;
+    g.fillRect(wx, 0, wallW, h);
+    for (let row = 0; row * rowH < h; row++) {
+      const y0 = row * rowH, y1 = y0 + rowH;
+      const shift = row % 2 ? bwPx / 2 : 0;
+      for (let x = -shift; x < wallW; x += bwPx) {
+        const cx0 = Math.max(wx, wx + x), cx1 = Math.min(wx + wallW, wx + x + bwPx);
+        if (cx1 - cx0 > 2) {
+          g.fillStyle = ((row + Math.round(x / bwPx)) % 2 === 0) ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.08)';
+          g.fillRect(cx0 + 1, y0 + 1, cx1 - cx0 - 2, rowH - 2);
+          g.fillStyle = 'rgba(0,0,0,0.2)';
+          g.fillRect(cx0 + 1, y1 - 2.5, cx1 - cx0 - 2, 1.5);
+        }
+      }
+    }
+    g.strokeStyle = th.mortar;
+    g.lineWidth = 1.4;
+    for (let y = 0; y <= h; y += rowH) {
+      g.beginPath(); g.moveTo(wx, y); g.lineTo(wx + wallW, y); g.stroke();
+    }
+    for (let row = 0; row * rowH < h; row++) {
+      const y0 = row * rowH, y1 = y0 + rowH;
+      const shift = row % 2 ? bwPx / 2 : 0;
+      for (let x = -shift; x < wallW; x += bwPx) {
+        const sx = wx + x;
+        if (sx > wx + 1 && sx < wx + wallW - 1) {
+          g.beginPath(); g.moveTo(sx, y0); g.lineTo(sx, y1); g.stroke();
+        }
+      }
+    }
   }
+  // Фаска, кромка и цветной ореол
   const bev = Math.max(4, Math.round(w * 0.05));
   g.fillStyle = COL.black;
   g.fillRect(wallW - bev, 0, bev, h);
   g.fillRect(w - wallW, 0, bev, h);
+  g.fillStyle = rgbaOf(th.accent, 0.5);
+  g.fillRect(wallW - 4, 0, 1.5, h);
+  g.fillRect(w - wallW + 2.5, 0, 1.5, h);
   g.fillStyle = th.edge;
   g.fillRect(wallW - 2, 0, 2, h);
   g.fillRect(w - wallW, 0, 2, h);
+  // Лампы на стенах
+  g.fillStyle = th.accent;
+  g.fillRect(wallW - bev - 3, h * 0.32, 4, 5);
+  g.fillRect(w - wallW + bev - 1, h * 0.32, 4, 5);
+  // Звёзды, рыбка и платформа для полноты картинки
   g.fillStyle = th.stars;
   g.globalAlpha = 0.8;
-  g.fillRect(w * 0.46, h * 0.22, 2, 2);
-  g.fillRect(w * 0.54, h * 0.52, 2, 2);
-  g.fillRect(w * 0.42, h * 0.74, 2, 2);
+  g.fillRect(w * 0.44, h * 0.18, 2, 2);
+  g.fillRect(w * 0.55, h * 0.42, 2, 2);
+  g.fillRect(w * 0.41, h * 0.68, 2, 2);
   g.globalAlpha = 1;
+  g.fillStyle = COL.blue;
+  g.beginPath();
+  g.ellipse(w * 0.5, h * 0.3, 7, 4.2, 0, 0, TAU);
+  g.fill();
+  g.beginPath();
+  g.moveTo(w * 0.5 - 6, h * 0.3); g.lineTo(w * 0.5 - 12, h * 0.3 - 4); g.lineTo(w * 0.5 - 12, h * 0.3 + 4);
+  g.closePath(); g.fill();
+  g.fillStyle = COL.white;
+  g.fillRect(w * 0.34, h * 0.8, w * 0.32, 5);
   g.strokeStyle = 'rgba(255,255,255,0.25)';
   g.lineWidth = 1.5;
   g.strokeRect(1, 1, w - 2, h - 2);
@@ -5721,7 +6683,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '17';
+const APP_VERSION = '18';
 let updatePending = false;
 let updateReloading = false;
 

@@ -143,12 +143,36 @@ function updateBoss(dt) {
 function drawBoss() {
   if (!boss) return;
   const b = boss;
+  const useGlow = QUALITY[qualityLevel].glow;
   ctx.save();
   if (b.warning) {
-    ctx.globalAlpha = 0.2 + 0.18 * Math.sin(b.t * 24);
-    ctx.fillStyle = COL.red;
-    ctx.fillRect(X(b.warning.x - 1.4), Y(b.y), 2.8 * S, H);
+    const wx = X(b.warning.x), wy = Y(b.y);
+    const wg = ctx.createLinearGradient(0, wy, 0, H);
+    const wa = 0.34 + 0.2 * Math.sin(b.t * 24);
+    wg.addColorStop(0, 'rgba(255,34,51,' + wa.toFixed(3) + ')');
+    wg.addColorStop(1, 'rgba(255,34,51,0)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(wx - 1.4 * S, wy, 2.8 * S, H - wy);
+    // бегущая пунктирная рамка зоны поражения
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = Math.max(1.5, S * 0.045);
+    ctx.setLineDash([0.3 * S, 0.26 * S]);
+    ctx.lineDashOffset = -gameTime * 140;
+    ctx.beginPath();
+    ctx.moveTo(wx - 1.4 * S, wy); ctx.lineTo(wx - 1.4 * S, H);
+    ctx.moveTo(wx + 1.4 * S, wy); ctx.lineTo(wx + 1.4 * S, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineDashOffset = 0;
     ctx.globalAlpha = 1;
+  }
+  // Сияние вокруг корпуса
+  if (useGlow) {
+    const aur = S * 3.0;
+    ctx.save();
+    ctx.globalAlpha = 0.2 + 0.06 * Math.sin(b.t * 3);
+    ctx.drawImage(b.hitT > 0 ? whiteGlowSpr : blueGlowSpr, X(b.x) - aur, Y(b.y) - aur, aur * 2, aur * 2);
+    ctx.restore();
   }
   // Страж шахты: единый бронекорпус, боковые двигатели и визор вместо лица.
   ctx.translate(X(b.x), Y(b.y));
@@ -170,6 +194,12 @@ function drawBoss() {
     ctx.fillStyle = COL.white; ctx.fillRect(1.53, -0.35, 0.34, 0.09);
     ctx.fillRect(1.53, -0.16, 0.34, 0.09);
     const flame = 0.24 + 0.1 * Math.sin(b.t * 18 + side);
+    if (useGlow) {
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.drawImage(blueGlowSpr, 1.42, 0.32, 0.56, 0.9);
+      ctx.restore();
+    }
     plate([[1.48,0.56],[1.92,0.56],[1.7,0.56 + flame]], COL.blue, COL.blue);
     ctx.fillStyle = COL.white; ctx.fillRect(1.61, 0.57, 0.16, flame * 0.6);
     ctx.restore();
@@ -178,9 +208,18 @@ function drawBoss() {
   plate([[-0.86,-0.96],[0.86,-0.96],[1.12,-0.56],[-1.12,-0.56]], COL.red, COL.red);
   // Узкий цельный визор смотрит на игрока, без выпученных глаз.
   plate([[-0.93,-0.34],[0.93,-0.34],[0.76,0.04],[-0.76,0.04]], COL.red, COL.red);
+  if (useGlow) {
+    ctx.save();
+    ctx.globalAlpha = 0.35 + 0.12 * Math.sin(b.t * 5);
+    ctx.drawImage(glowSpr, -1.55, -0.95, 3.1, 1.7);
+    ctx.restore();
+  }
   ctx.fillStyle = COL.white;
   const look = Math.max(-0.45, Math.min(0.45, (cat.x - b.x) * 0.13));
   ctx.fillRect(look - 0.18, -0.27, 0.36, 0.15);
+  // блик на визоре
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  ctx.fillRect(-0.62, -0.29, 0.26, 0.05);
   ctx.strokeStyle = flash ? COL.black : COL.white; ctx.lineWidth = 0.05;
   for (const side of [-1, 1]) {
     ctx.beginPath(); ctx.moveTo(side * 0.9, 0.23);
@@ -196,15 +235,55 @@ function drawBoss() {
     ctx.fillRect(-0.46 + i * 0.2, -0.79, 0.12, 0.09);
   }
   ctx.restore();
+  // Заряды и бомбы: сияние, шлейф и лучшая читаемость
   for (const p of b.shots) {
-    ctx.save(); ctx.translate(X(p.x), Y(p.y));
+    const px = X(p.x), py = Y(p.y);
+    let ux = 0, uy = 1;
+    if (p.returned) {
+      const dx = b.x - p.x, dy = b.y - p.y;
+      const dd = Math.hypot(dx, dy) || 1;
+      ux = dx / dd; uy = -dy / dd; // перевод в экранные координаты (Y вниз)
+    } else {
+      uy = p.vy >= 0 ? -1 : 1;
+    }
+    const tail = p.returned ? 1.25 : 0.8;
+    if (useGlow) {
+      ctx.save();
+      ctx.globalAlpha = p.returned ? 0.7 : 0.45;
+      const gr = p.r * S * 2.5;
+      ctx.drawImage(p.bomb ? blueGlowSpr : glowSpr, px - gr, py - gr, gr * 2, gr * 2);
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.strokeStyle = p.bomb ? 'rgba(43,123,255,0.5)' : 'rgba(255,34,51,0.45)';
+    ctx.lineWidth = Math.max(2, p.r * S * 0.9);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(px - ux * tail * S, py - uy * tail * S);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    ctx.restore();
+    ctx.save(); ctx.translate(px, py);
+    // Пульсирующее кольцо у синей бомбы
+    if (p.bomb && useGlow) {
+      ctx.save();
+      ctx.globalAlpha = 0.5 + 0.3 * Math.sin(gameTime * 8 + p.x);
+      ctx.strokeStyle = COL.white;
+      ctx.lineWidth = Math.max(1.5, S * 0.045);
+      ctx.beginPath(); ctx.arc(0, 0, (p.r + 0.3 + 0.08 * Math.sin(gameTime * 6)) * S, 0, TAU); ctx.stroke();
+      ctx.restore();
+    }
     ctx.fillStyle = p.bomb ? COL.blue : COL.red;
     ctx.strokeStyle = COL.white; ctx.lineWidth = Math.max(2, S * 0.06);
     ctx.beginPath(); ctx.arc(0, 0, p.r * S, 0, TAU); ctx.fill(); ctx.stroke();
     if (p.bomb) {
+      ctx.strokeStyle = COL.white; ctx.lineWidth = Math.max(2, S * 0.055);
       ctx.beginPath(); ctx.moveTo(-S * 0.18, S * 0.08);
       ctx.lineTo(0, -S * 0.14); ctx.lineTo(S * 0.18, S * 0.08); ctx.stroke();
       ctx.beginPath(); ctx.arc(0, 0, (p.r + 0.18) * S, 0, TAU); ctx.stroke();
+    } else {
+      ctx.fillStyle = COL.white;
+      ctx.beginPath(); ctx.arc(0, 0, p.r * S * 0.35, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -212,17 +291,48 @@ function drawBoss() {
 
 function drawBossHUD() {
   if (!boss) return;
+  const useGlow = QUALITY[qualityLevel].glow;
   ctx.save();
-  const width = Math.min(W - SAFE.left - SAFE.right - 32, 340);
-  const x = (W - width) / 2, y = SAFE.top + 83;
-  ctx.fillStyle = COL.black; ctx.fillRect(x - 8, y - 5, width + 16, 64);
+  const width = Math.min(W - SAFE.left - SAFE.right - 32, 350);
+  const x = (W - width) / 2, y = SAFE.top + 84;
+  // Панель с рамкой
+  ctx.fillStyle = 'rgba(0,0,0,0.72)';
+  rrPx(ctx, x - 10, y - 6, width + 20, 76, 18);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.24)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
   ctx.font = '900 15px ' + FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-  ctx.fillStyle = COL.white; ctx.fillText('МИНИ-БОСС · ' + boss.hp + ' / 5', W / 2, y);
+  ctx.fillStyle = COL.white; ctx.fillText('МИНИ-БОСС · ' + boss.hp + ' / 5', W / 2, y + 2);
+  // Сегменты здоровья с градиентом и пульсирующим свечением
+  const gap = 4;
+  const segW = (width - gap * 4) / 5;
   for (let i = 0; i < 5; i++) {
-    ctx.fillStyle = i < boss.hp ? COL.red : '#ffffff33';
-    ctx.fillRect(x + i * (width / 5), y + 22, width / 5 - 4, 7);
+    const sx = x + i * (segW + gap), sy = y + 24;
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    rrPx(ctx, sx, sy, segW, 13, 4.5); ctx.fill();
+    if (i < boss.hp) {
+      if (useGlow && i === boss.hp - 1) {
+        ctx.save();
+        ctx.globalAlpha = 0.35 + 0.22 * Math.sin(boss.t * 7);
+        ctx.drawImage(glowSpr, sx + segW / 2 - 26, sy + 6 - 26, 52, 52);
+        ctx.restore();
+      }
+      ctx.fillStyle = COL.red;
+      rrPx(ctx, sx, sy, segW, 13, 4.5); ctx.fill();
+      const gr = ctx.createLinearGradient(0, sy, 0, sy + 13);
+      gr.addColorStop(0, 'rgba(255,255,255,0.55)');
+      gr.addColorStop(0.3, 'rgba(255,255,255,0.06)');
+      gr.addColorStop(1, 'rgba(0,0,0,0.32)');
+      ctx.fillStyle = gr;
+      rrPx(ctx, sx, sy, segW, 13, 4.5); ctx.fill();
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1;
+    rrPx(ctx, sx, sy, segW, 13, 4.5); ctx.stroke();
   }
   ctx.font = '700 12px ' + FONT; ctx.fillStyle = COL.white;
-  ctx.fillText('Красное — избегай. Синюю бомбу — коснись!', W / 2, y + 38);
+  ctx.globalAlpha = 0.85;
+  ctx.fillText('Красное — избегай. Синюю бомбу — коснись!', W / 2, y + 48);
   ctx.restore();
 }
