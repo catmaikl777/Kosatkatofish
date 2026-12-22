@@ -1,5 +1,5 @@
 /* Service worker: офлайн-кэш для PWA «Косатка — ввысь за рыбками» */
-const CACHE_NAME = 'kosatka-v18';
+const CACHE_NAME = 'kosatka-v19';
 const ASSETS = [
   './',
   './index.html',
@@ -27,7 +27,7 @@ self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(keys.map(function (key) {
-        if (key !== CACHE_NAME) return caches.delete(key);
+        if (key.startsWith('kosatka-v') && key !== CACHE_NAME) return caches.delete(key);
         return null;
       }));
     }).then(function () {
@@ -41,6 +41,12 @@ self.addEventListener('fetch', function (event) {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // Манифест обновления нельзя отдавать из старого кэша после переключения версии.
+  if (url.pathname === new URL('./version.json', self.location.href).pathname) {
+    event.respondWith(fetch(req).catch(() => caches.match('./version.json')));
+    return;
+  }
 
   // Навигация: всегда свежая версия из сети в обход HTTP-кэша (GitHub Pages кэширует HTML на 10 минут),
   // при отсутствии сети — кэш

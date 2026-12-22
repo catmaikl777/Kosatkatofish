@@ -267,6 +267,31 @@ html.standalone .overlay {
 .ad-warn-title { margin: 0; font-size: clamp(22px, 6.4vw, 34px); font-weight: 900; letter-spacing: 1px; color: var(--white); text-shadow: 2px 2px 0 var(--red); }
 .ad-warn-count { margin: 10px 0 0; font-size: clamp(64px, 20vw, 96px); line-height: 1; font-weight: 900; color: var(--white); text-shadow: 4px 4px 0 var(--blue); }
 .ad-warn-sub { margin: 12px 0 0; font-size: 14px; font-weight: 700; color: var(--white); opacity: 0.8; }
+/* Экран старта и сводка забега */
+#menu,#gameover {background:radial-gradient(ellipse at 50% 25%,#1536739c,transparent 58%),linear-gradient(#040b20dc,#030615ed);padding-bottom:calc(60px + env(safe-area-inset-bottom,0px))}
+#menu .tabs {max-width:100%;padding:4px;border-radius:16px;background:#050e24cc;border:1px solid #91bfff40}
+#menu .tab {border:none;background:none;color:#aabedf;font-size:clamp(10px,2.85vw,13px);min-height:36px}
+#menu .tab.active {background:#275ee1;color:white;box-shadow:inset 0 1px #ffffff40}
+#viewPlay {padding:clamp(12px,3vh,26px) 0 0;gap:14px;color:white}
+.hero {display:flex;align-items:center;justify-content:center;gap:14px}
+.hero canvas {width:clamp(62px,20vw,92px);border:2px solid #8ceaff;border-radius:50%;box-shadow:0 0 28px #358cff70;transform:rotate(-9deg)}
+.hero .title {font-size:clamp(34px,10vw,54px);text-align:left;text-shadow:0 4px #184ac2,0 7px 18px #1d76ff75}
+.hero .title-sub {font-size:clamp(12px,3.2vw,16px);color:#9cdfef;text-shadow:none;letter-spacing:1px}
+.modes,#runReport {display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%}
+.modes button,#runReport div {border:1px solid #708bbe66;border-radius:18px;background:#0b1732de;padding:14px 5px;color:#fff;font-family:inherit;font-weight:800;font-size:16px}
+.modes button {cursor:pointer;touch-action:manipulation}
+.modes button[aria-pressed=true] {background:linear-gradient(135deg,#1750b9,#10265b);border-color:#71deff;box-shadow:inset 0 0 0 1px #71deff,0 6px 22px #156bff30}
+.modes small,#runReport small {display:block;margin-top:5px;font-size:12px;color:#b4d7fc}
+#modeHint {margin:0;max-width:350px;min-height:3em;line-height:1.5;font-size:14px;color:#d7e7ff}
+#modeHint b {color:#ffdf83}
+#viewPlay .btn-main,#retryBtn {width:96%;border:none;background:linear-gradient(#8ffff2,#40d5ed);box-shadow:0 5px #137eae,0 10px 32px #16ced638;color:#041b38;margin:0 0 5px;padding:14px 4px;border-radius:18px;font-size:21px}
+#viewPlay .btn-main:active,#retryBtn:active {transform:translateY(4px);box-shadow:0 1px #137eae}
+#viewPlay .keys {color:#bbceeb;opacity:1;font-size:12px;line-height:1.6}
+#viewPlay .balance span,#gameover .best span {color:#7aeaff}
+#runReport {grid-template-columns:repeat(3,1fr);margin:6px 0 12px;gap:6px}
+#runReport div {font-size:20px;color:#ffe09a}
+#gameover .go-title {font-size:clamp(23px,7vw,32px);text-shadow:0 3px #184ac2}
+@media(max-height:560px){#viewPlay{gap:7px;padding:0}.hero canvas{width:52px}.hero .title{font-size:30px}.modes button{padding:8px 4px}}
 </style>
 </head>
 <body>
@@ -285,12 +310,17 @@ html.standalone .overlay {
       </div>
 
       <div id="viewPlay" class="tab-view">
-        <h1 class="title">Косатка <span class="title-sub">ввысь за рыбками</span></h1>
-        <p class="hint">Свайпай, чтобы прыгать</p>
+        <div class="hero"><canvas id="portrait" width="192" height="192" aria-hidden="true"></canvas>
+          <h1 class="title">Косатка <span class="title-sub">ввысь за рыбками</span></h1></div>
+        <div class="modes" role="group" aria-label="Режим игры">
+          <button id="classicMode" type="button" aria-pressed="true">Классика<small id="classicRecord"></small></button>
+          <button id="sprintMode" type="button" aria-pressed="false">Спринт · 60 с<small id="sprintRecord"></small></button>
+        </div>
+        <p id="modeHint" aria-live="polite"></p>
         <button id="playBtn" class="btn-main" type="button">ИГРАТЬ</button>
         <div class="balance">Рыбок: <span id="fishBal">0</span></div>
         <div id="equipped" class="equipped"></div>
-        <p class="keys">Палец или мышь — свайп в нужную сторону<br>Стрелки / WASD — импульс с клавиатуры<br>Esc / P — пауза<br>Каждые 500 м — босс: коснись синей бомбы, чтобы отбить её</p>
+        <p class="keys">Свайп или WASD / стрелки — прыжок · Esc / P — пауза<br>Чем длиннее свайп, тем сильнее прыжок</p>
       </div>
 
       <div id="viewShop" class="tab-view hidden">
@@ -403,6 +433,11 @@ html.standalone .overlay {
       <div class="score-big"><span id="goScore">0</span><small>м</small></div>
       <div class="best">Рекорд: <span id="goBest">0</span> м</div>
       <div id="newBest" class="new-best hidden">Новый рекорд!</div>
+      <div id="runReport">
+        <div><span id="runFish"></span><small>Рыбки</small></div>
+        <div><span id="runRings"></span><small>Кольца</small></div>
+        <div><span id="runCombo"></span><small>Макс. комбо</small></div>
+      </div>
       <button id="retryBtn" class="btn-main" type="button">ЕЩЁ РАЗ</button>
       <button id="menuBtn" class="btn-link" type="button">В меню</button>
       <button id="shareScoreBtn" class="btn-link" type="button">Поделиться результатом</button>
@@ -518,6 +553,8 @@ const DAILY_BY_ID = {};
 for (let i = 0; i < DAILY_POOL.length; i++) DAILY_BY_ID[DAILY_POOL[i].id] = DAILY_POOL[i];
 
 const ACHIEVEMENTS = [
+  { id: 'ring_20', name: 'Ловец жемчуга', desc: 'Собрать 20 колец за все забеги', reward: 35, check: () => profile.rings >= 20 },
+  { id: 'sprint_150', name: 'На скорость', desc: 'Достичь 150 м в спринте', reward: 40, check: () => profile.sprintBest >= 150 },
   { id: 'height_100',  name: 'Сотка',              desc: 'Подняться на 100 м', reward: 20, check: function () { return profile.best >= 100; } },
   { id: 'height_250',  name: 'Высотник',           desc: 'Подняться на 250 м', reward: 40, skin: 'star', check: function () { return profile.best >= 250; } },
   { id: 'height_500',  name: 'Покоритель небес',   desc: 'Подняться на 500 м', reward: 80, check: function () { return profile.best >= 500; } },
@@ -715,7 +752,7 @@ const UPGRADE_IDS = ['magnet_start', 'fish_bonus', 'heart_chance', 'discount'];
 
 function freshProfile() {
   return {
-    best: 0, fish: 0, skin: 'black', owned: ['black'], muted: false, music: true,
+    best: 0, sprintBest: 0, rings: 0, fish: 0, skin: 'black', owned: ['black'], muted: false, music: true,
     items: { extra_life: 0, shield: 0, magnet: 0, second_chance: 0, slowmo: 0, headstart: 0 },
     upgrades: { magnet_start: 0, fish_bonus: 0, heart_chance: 0, discount: 0 },
     themes: ['classic'], theme: 'classic',
@@ -736,6 +773,8 @@ function loadProfile() {
     const d = JSON.parse(raw);
     if (!d || typeof d !== 'object') return;
     const p = freshProfile();
+    p.sprintBest = Math.max(0, Math.floor(Number(d.sprintBest) || 0));
+    p.rings = Math.max(0, Math.floor(Number(d.rings) || 0));
     p.best = Math.max(0, Math.floor(Number(d.best) || 0));
     p.fish = Math.max(0, Math.floor(Number(d.fish) || 0));
     p.owned = Array.isArray(d.owned) ? d.owned.filter(function (k) { return !!SKINS[k]; }) : [];
@@ -970,6 +1009,80 @@ let trailT = 0, trailAcc = 0;                      // след движения 
 const waves = [];                                  // расширяющиеся кольца (бонусы, испытания, удар)
 let gameTime = 0;
 let runTime = 0;
+let sprint = false, sprintLeft = 60, startFish = 0, peakCombo = 0;
+let rings = [], nextRingY = 0, ringCount = 0;
+const rewards = [];
+
+function floatReward(x, y, text, color) {
+  if (rewards.length >= 8) rewards.shift();
+  rewards.push({x, y, text, color, born: gameTime});
+}
+
+function collectRings() {
+  for (const ring of rings) {
+    if (ring.taken || Math.hypot(cat.x - ring.x, cat.y - ring.y) > 1.18) continue;
+    ring.taken = true;
+    ringCount++;
+    profile.rings++;
+    const jackpot = ringCount % 3 === 0;
+    const extra = sprint && ringCount <= 10;
+    if (extra) sprintLeft += 2;
+    const gain = jackpot ? 9 : 3;
+    profile.fish += gain;
+    profile.stats.fishTotal += gain;
+    floatReward(ring.x, ring.y, '+' + gain + ' рыб.' + (extra ? '  +2 с' : ''), '#ffe28b');
+    addWave(ring.x, ring.y, jackpot ? 4 : 2.5, '#ffce54', 0.46, 0.09);
+    spawnBurst(ring.x, ring.y, jackpot ? 18 : 9, 'w', 0, 1);
+    seq8('sine', jackpot ? [659, 988, 1319, 1976] : [880, 1319], 0.075, 0.1);
+    checkAchievements(); saveProfile(); updateBalanceUI();
+  }
+}
+
+function drawRings() {
+  if (boss || state === 'menu') return;
+  for (const ring of rings) {
+    const sy = Y(ring.y);
+    if (ring.taken || sy < -2*S || sy > H + 2*S) continue;
+    ctx.save();
+    ctx.translate(X(ring.x), sy);
+    const r = S * (0.92 + 0.045 * Math.sin(gameTime * 4));
+    if (QUALITY[qualityLevel].glow) { ctx.shadowBlur = r * 0.48; ctx.shadowColor = '#ffb524'; }
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU);
+    ctx.fillStyle = '#ffb72820'; ctx.fill();
+    ctx.strokeStyle = '#ffba38'; ctx.lineWidth = r * 0.14; ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#fff5c2'; ctx.lineWidth = r * 0.045; ctx.stroke();
+    ctx.rotate(gameTime * 1.7);
+    for (let i = 0; i < 3; i++) {
+      ctx.rotate(TAU / 3);
+      ctx.fillStyle = '#fffbdc';
+      ctx.beginPath(); ctx.arc(r, 0, r * 0.115, 0, TAU); ctx.fill();
+    }
+    ctx.rotate(-gameTime * 1.7);
+    const pearl = ctx.createRadialGradient(-r*.12,-r*.13,0,0,0,r*.37);
+    pearl.addColorStop(0,'#fff'); pearl.addColorStop(.52,'#fff4bd'); pearl.addColorStop(1,'#f4a51b');
+    ctx.fillStyle = pearl;
+    ctx.beginPath(); ctx.arc(0,0,r*.37,0,TAU); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawRewards() {
+  if (!rewards.length) return;
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = '900 ' + Math.max(15, Math.min(24, S * 0.56)) + 'px ' + FONT;
+  ctx.lineWidth = 4; ctx.strokeStyle = '#06112a'; ctx.lineJoin = 'round';
+  for (const item of rewards) {
+    const t = (gameTime - item.born) / 0.8;
+    if (t >= 1) continue;
+    const x = Math.max(66, Math.min(W - 66, X(item.x)));
+    const y = Y(item.y) - S * (1.1 + t * 1.8);
+    ctx.globalAlpha = Math.min(1, (1-t)*2);
+    ctx.fillStyle = item.color;
+    ctx.strokeText(item.text, x, y); ctx.fillText(item.text, x, y);
+  }
+  ctx.restore();
+}
 let score = 0;
 let bestY = 1;
 let lives = START_LIVES;
@@ -1042,6 +1155,7 @@ function resetCat() {
 
 function resetWorld() {
   resetBoss();
+  rings = []; nextRingY = 5; rewards.length = 0;
   platforms = [{ x: -4.6, y: 0, w: 9.2, h: 0.8, side: 0, floor: true, kind: 'normal' }];
   saws = [];
   lasers = [];
@@ -1387,6 +1501,18 @@ function genRow(y) {
       y: y + dy * 0.42,
       phase: Math.random() * TAU, taken: false, born: 0
     });
+  }
+  // Кольца только в свободных пролётах, на противоположной от плиты стороне.
+  if (y >= nextRingY && !inTrial && !saw && !laser && !vlaser && p.kind !== 'press' && p.kind !== 'lift' && !p.spikes) {
+    const ry = y + dy * 0.52;
+    const side = p.x + p.w / 2 < 0 ? 1 : -1;
+    for (const rx of [side * 2.55, 0, -side * 2.55]) {
+      const overlaps = obj => Math.abs(obj.y - ry) < 2 && Math.abs(obj.x - rx) < 1.9;
+      if (fishes.some(overlaps) || bonuses.some(overlaps) || hearts.some(overlaps)) continue;
+      rings.push({x: rx, y: ry, taken: false});
+      nextRingY = y + 22;
+      break;
+    }
   }
 }
 
@@ -1921,6 +2047,7 @@ function fallDeath() {
 }
 
 function checkPickups() {
+  collectRings();
   for (let i = 0; i < fishes.length; i++) {
     const f = fishes[i];
     if (!f.alive) continue;
@@ -1928,13 +2055,15 @@ function checkPickups() {
     if (dx * dx + dy * dy < 2.25) { // радиус 1.5
       f.alive = false;
       combo++;
+      peakCombo = Math.max(peakCombo, combo);
       if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
       // Плавное появление надписи «Комбо ×N» при переходе на новый множитель
-      if (combo >= 5 && combo % 5 === 0) { comboPopT = 0.7; comboPopMul = Math.min(3, 1 + Math.floor(combo / 5)); }
+      if (combo === 5 || combo === 10) { comboPopT = 0.7; comboPopMul = Math.min(3, 1 + Math.floor(combo / 5)); }
       // Комбо: серия без урона даёт множитель, бонус ×2 и улучшение «+5% рыбок» добавляют ещё
       let gain = Math.min(3, 1 + Math.floor(combo / 5));
       if (x2T > 0) gain *= 2;
       if (Math.random() < 0.05 * upgLevel('fish_bonus')) gain += 1;
+      floatReward(f.x, f.y, '+' + gain, '#9cecff');
       profile.fish += gain;
       profile.stats.fishTotal += gain;
       bumpDaily('fish', 1);
@@ -2197,6 +2326,7 @@ function cullAndPrune(dt) {
   if (cullT < 0.35) return;
   cullT = 0;
   const below = camBottom - 14;
+  rings = rings.filter(r => !r.taken && r.y >= below);
   if (platforms.length) {
     let need = false;
     for (let i = 0; i < platforms.length; i++) { if (platforms[i].dead || platforms[i].y < below) { need = true; break; } }
@@ -2234,10 +2364,19 @@ function cullAndPrune(dt) {
   }
 }
 
+function enterBossAtCheckpoint() {
+  if (sprint || boss || cat.y - 1 < nextBossScore) return false;
+  rings.length = rewards.length = 0;
+  nextRingY = nextBossScore + 16;
+  startBoss();
+  return true;
+}
+
 function fixedUpdate(dt) {
   if (state === 'paused') return; // на паузе мир и таймеры заморожены
   catPrevX = cat.x; catPrevY = cat.y; camPrev = camBottom; // снимок для интерполяции отрисовки
   gameTime += dt;
+  while (rewards.length && gameTime - rewards[0].born >= 0.8) rewards.shift();
 
   // Буфер импульса: отложенный свайп срабатывает, как только игра снова принимает управление
   if (impulseBuf > 0) {
@@ -2324,7 +2463,7 @@ function fixedUpdate(dt) {
 
   // Проверяем достигнутую отметку до физики: падение на долю метра
   // не должно отменять уже достигнутый рубеж.
-  if (state === 'playing' && !boss && cat.y - 1 >= nextBossScore) startBoss();
+  if (state === 'playing') enterBossAtCheckpoint();
   simulateCat(dt);
   updateEntities(dt);
 
@@ -2333,10 +2472,7 @@ function fixedUpdate(dt) {
       updateBoss(dt);
       return; // камера, высота, испытания и генерация заморожены на время боя
     }
-    if (Math.floor(cat.y - 1) >= nextBossScore) {
-      startBoss();
-      return;
-    }
+    if (enterBossAtCheckpoint()) return;
     updateCamera(dt);
     const camTop = camBottom + viewH;
     generateUpTo(camTop + 26);
@@ -2469,12 +2605,13 @@ window.addEventListener('keydown', function (e) {
   // Не перехватываем клавиши, когда игрок вводит имя или код друга
   const tgt = e.target;
   if (tgt && (tgt.tagName === 'INPUT' || tgt.tagName === 'TEXTAREA')) return;
+  if (tgt && tgt.tagName === 'BUTTON' && (e.code === 'Enter' || e.code === 'Space')) return;
   const k = e.code;
   if (k === 'Escape' || k === 'KeyP') {
     if (state === 'playing') { e.preventDefault(); pauseGame(); return; }
     if (state === 'paused') { e.preventDefault(); resumeGame(); return; }
   }
-  if (state === 'menu' && (k === 'Enter' || k === 'Space')) {
+  if (state === 'menu' && !viewPlay.classList.contains('hidden') && (k === 'Enter' || k === 'Space')) {
     e.preventDefault();
     startGame();
     return;
@@ -4768,9 +4905,41 @@ function drawHUD() {
   ctx.fillStyle = COL.white;
   ctx.fillText(scoreText, xLeft, topY);
 
+  // Отдельная строка для таймера и прогресса серии.
+  const rowY = topY + scoreFont + 10;
+  const rowWidth = W - SAFE.left - SAFE.right - 32;
+  const detailsY = rowY + (boss ? 0 : 26);
+  if (!boss) {
+    ctx.save();
+    ctx.font = '900 14px ' + FONT;
+    ctx.fillStyle = '#061329dc';
+    rrPx(ctx,xLeft-5,rowY-2,85,22,11); ctx.fill();
+    for (let n=0; n<3; n++) {
+      ctx.beginPath(); ctx.arc(xLeft+7+n*15,rowY+9,5,0,TAU);
+      ctx.fillStyle = n < ringCount % 3 ? '#ffdc76' : '#2e354d'; ctx.fill();
+      ctx.strokeStyle = '#ffdc76'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffe9ae';
+    ctx.fillText('×' + ringCount,xLeft+48,rowY+1,30);
+    const right = xLeft + rowWidth;
+    const goal = sprint ? Math.ceil(sprintLeft) + ' с' : 'Босс · ' + (nextBossScore - score) + ' м';
+    const color = sprint && sprintLeft <= 10 ? '#ff8392' : '#8beaff';
+    ctx.textAlign = 'right'; ctx.fillStyle = color;
+    ctx.fillText(goal,right,rowY+1,Math.min(105,rowWidth-88));
+    const barWidth = Math.min(185,rowWidth-100-ctx.measureText(goal).width);
+    if (barWidth > 16) {
+      const x = right-ctx.measureText(goal).width-10-barWidth;
+      const progress = sprint ? Math.min(1,sprintLeft/60) : 1-(nextBossScore-score)/BOSS_INTERVAL;
+      ctx.lineCap='round'; ctx.lineWidth=5;
+      ctx.beginPath(); ctx.moveTo(x,rowY+10); ctx.lineTo(x+barWidth,rowY+10); ctx.strokeStyle='#334665'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x,rowY+10); ctx.lineTo(x+barWidth*progress,rowY+10); ctx.strokeStyle=color; ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   // Строка статусов под счётом: комбо, бонусы, замедление
   const statParts = [];
-  if (combo >= 2) statParts.push('Комбо ×' + Math.min(3, 1 + Math.floor(combo / 5)) + ' (' + combo + ')');
+  if (combo >= 5) statParts.push('Комбо ×' + Math.min(3, 1 + Math.floor(combo / 5)) + ' (' + combo + ')');
   if (starT > 0) statParts.push('Звезда ' + Math.ceil(starT) + 'с');
   if (rocketT > 0) statParts.push('Ракета');
   if (x2T > 0) statParts.push('Рыбки ×2 ' + Math.ceil(x2T) + 'с');
@@ -4783,10 +4952,10 @@ function drawHUD() {
     ctx.lineWidth = 5;
     ctx.strokeStyle = COL.black;
     const st = statParts.join(' · ');
-    const sy2 = topY + scoreFont + 8;
-    ctx.strokeText(st, xLeft, sy2);
+    const sy2 = detailsY;
+    ctx.strokeText(st, xLeft, sy2, rowWidth);
     ctx.fillStyle = COL.white;
-    ctx.fillText(st, xLeft, sy2);
+    ctx.fillText(st, xLeft, sy2, rowWidth);
   }
 
   // Рыбки (валюта) — спрайт рыбки с сиянием на стеклянной плашке
@@ -4885,7 +5054,7 @@ function drawHUD() {
     ctx.strokeStyle = COL.black;
     const ctxt = 'Комбо ×' + comboPopMul;
     // Учитываем строку статусов, чтобы надпись не наезжала на плашку испытания
-    const cyy = topY + scoreFont + statFont + 46 + Math.max(0, 1 - t) * 0.45 * scoreFont;
+    const cyy = detailsY + statFont + 46 + Math.max(0, 1 - t) * 0.45 * scoreFont;
     ctx.strokeText(ctxt, xCenter, cyy);
     ctx.fillStyle = COL.blue;
     ctx.fillText(ctxt, xCenter, cyy);
@@ -4899,7 +5068,7 @@ function drawHUD() {
     ctx.textAlign = 'center';
     const tt = trial.failed ? 'ИСПЫТАНИЕ ПРОВАЛЕНО' : 'ИСПЫТАНИЕ';
     const ttw = ctx.measureText(tt).width;
-    const ty = topY + scoreFont + 8 + (statParts.length ? statFont + 6 : 0);
+    const ty = detailsY + (statParts.length ? statFont + 6 : 0);
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.58)';
     ctx.strokeStyle = 'rgba(255,34,51,0.75)';
@@ -5070,6 +5239,7 @@ function render() {
   drawBoss();
   drawPlatforms();
   drawWinds();
+  drawRings();
   drawFishChains();
   drawHearts();
   drawBonuses();
@@ -5079,6 +5249,7 @@ function render() {
   drawWaves();
   drawCatFigure();
   drawRunEffects();
+  drawRewards();
   drawSwipeAim();
   drawEdgeWarnings();
   drawFlash();
@@ -5127,7 +5298,26 @@ function showTab(name) {
   }
 }
 
+const classicMode = document.getElementById('classicMode');
+const sprintMode = document.getElementById('sprintMode');
+function selectMode(timed) {
+  if (state !== 'menu') return;
+  sprint = timed;
+  classicMode.setAttribute('aria-pressed', String(!sprint));
+  sprintMode.setAttribute('aria-pressed', String(sprint));
+  document.getElementById('classicRecord').textContent = 'Рекорд: ' + profile.best + ' м';
+  document.getElementById('sprintRecord').textContent = 'Рекорд: ' + profile.sprintBest + ' м';
+  document.getElementById('modeHint').innerHTML = sprint
+    ? 'Минута без боссов. Каждое третье кольцо — ещё +6 рыбок.<br><b>Кольцо: +3 рыбки и +2 с</b> (до 20 с за забег).'
+    : 'Каждые 500 м — босс. Отбей синюю бомбу касанием!<br><b>Кольцо: +3 рыбки. Каждое третье — ещё +6.</b>';
+  playBtn.textContent = sprint ? 'НАЧАТЬ СПРИНТ' : 'ИГРАТЬ';
+}
+classicMode.addEventListener('click', () => selectMode(false));
+sprintMode.addEventListener('click', () => selectMode(true));
+
 function updateMenuUI() {
+  selectMode(sprint);
+  drawSkinPreview(document.getElementById('portrait'), profile.skin);
   ensureDaily();
   updateBalanceUI();
   renderSkinsUI();
@@ -5838,7 +6028,9 @@ function renderSettingsUI() {
   }
   if (statsBoxEl) {
     const rows = [
-      ['Рекорд', profile.best + ' м'],
+      ['Классика', profile.best + ' м'],
+      ['Спринт', profile.sprintBest + ' м'],
+      ['Жемчужные кольца', String(profile.rings)],
       ['Забегов', String(profile.stats.runs)],
       ['Собрано рыбок', String(profile.stats.fishTotal)],
       ['Лучшее комбо', String(profile.stats.maxCombo)],
@@ -6270,7 +6462,7 @@ if (shareBtn) shareBtn.addEventListener('click', function () {
 
 if (shareScoreBtn) shareScoreBtn.addEventListener('click', function () {
   sfxPick();
-  shareText('Я поднялся на ' + score + ' м в игре «Косатка — ввысь за рыбками»!');
+  shareText((sprint ? 'Мой спринт: ' : 'Я поднялся на ') + score + ' м в игре «Косатка — ввысь за рыбками»!');
 });
 
 function startGame() {
@@ -6305,6 +6497,7 @@ function startGame() {
   lives = maxLives;
   state = 'playing';
   runTime = 0;
+  startFish = profile.fish; peakCombo = 0; ringCount = 0; sprintLeft = 60;
   score = 0;
   bestY = 1;
   invuln = 0;
@@ -6379,11 +6572,12 @@ function gameOver() {
   swipe.active = false;
   sfxGameOver();
   const sc = score;
-  const isBest = sc > profile.best;
-  if (isBest) profile.best = sc;
-  if (profile.best > 0) updateOwnBest(profile.best);
+  const record = sprint ? 'sprintBest' : 'best';
+  const isBest = sc > profile[record];
+  if (isBest) profile[record] = sc;
+  if (!sprint && profile.best > 0) updateOwnBest(profile.best);
   // Новый рекорд сразу уходит в облачный рейтинг Firebase (если база настроена; без всплывашек)
-  if (isBest && profile.best > 0 && fbBase()) fbSubmit(true);
+  if (!sprint && isBest && profile.best > 0 && fbBase()) fbSubmit(true);
   profile.stats.runs++;
   if (combo > profile.stats.maxCombo) profile.stats.maxCombo = combo;
   bumpDaily('runs', 1);
@@ -6391,7 +6585,11 @@ function gameOver() {
   checkAchievements();
   saveProfile();
   goScoreEl.textContent = String(sc);
-  goBestEl.textContent = String(profile.best);
+  goBestEl.textContent = String(profile[record]);
+  goEl.querySelector('.go-title').textContent = sprint ? (sprintLeft <= 0 ? 'ВРЕМЯ ВЫШЛО' : 'СПРИНТ ОКОНЧЕН') : 'ИГРА ОКОНЧЕНА';
+  document.getElementById('runFish').textContent = '+' + (profile.fish - startFish);
+  document.getElementById('runRings').textContent = ringCount;
+  document.getElementById('runCombo').textContent = peakCombo;
   newBestEl.classList.toggle('hidden', !isBest);
   goEl.classList.remove('hidden');
   pauseEl.classList.add('hidden');
@@ -6409,6 +6607,8 @@ function pauseGame() {
   swipe.fired = false;
   if (pauseInfoEl) {
     const parts = [];
+    if (sprint) parts.push('Спринт: осталось ' + Math.ceil(sprintLeft) + ' с');
+    parts.push('Кольца: ' + ringCount + ' · До бонуса: ' + (3 - ringCount % 3));
     parts.push('Высота: ' + score + ' м');
     parts.push('Жизни: ' + lives + ' / ' + maxLives);
     if (combo >= 2) parts.push('Комбо: ' + combo);
@@ -6455,6 +6655,13 @@ function frame(now) {
   if (dt > 0.25) dt = 0.25;
   // Короткая реклама раз в 2 минуты активной игры: во время неё игра стоит на паузе
   updateTimedAd(dt);
+  // Время спринта не замедляется вместе с физикой.
+  if (state === 'playing' && sprint) {
+    const before = Math.ceil(sprintLeft);
+    sprintLeft = Math.max(0, sprintLeft - dt);
+    if (sprintLeft <= 0) gameOver();
+    else if (before <= 6 && Math.ceil(sprintLeft) < before) seq8('sine', [740], 0.075, 0.08);
+  }
 
   // Автоподбор качества: в энергосбережении iPhone кадры тяжелеют — снижаем DPR и эффекты,
   // чтобы игра не «плыла». Гравитация и скорости при этом не меняются (фиксированный шаг физики прежний).
@@ -6683,7 +6890,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 
 /* ==================== 15. АВТООБНОВЛЕНИЕ ИГРЫ ==================== */
 // Версия игры: при выпуске обновления увеличиваем её здесь, в version.json и в CACHE_NAME (sw.js)
-const APP_VERSION = '18';
+const APP_VERSION = '19';
 let updatePending = false;
 let updateReloading = false;
 
